@@ -1,0 +1,20 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Run ERP Application",
+            "request": "launch",
+            "mainClass": "edu.univ.erp.Main",
+            "args": []
+        },
+        {
+            "type": "java",
+            "name": "Generate Password Hash",
+            "request": "launch",
+            "mainClass": "edu.univ.erp.Main",
+            "args": ["genhash"]
+        }
+    ]
+}
+
