@@ -6,17 +6,14 @@ import edu.univ.erp.ui.LoginWindow;
 
 import javax.swing.*;
 
-/**
- * Main entry point for the University ERP System
- */
+// main entry point
 public class Main {
     public static void main(String[] args) {
-        // TEMPORARY: Generate password hash for "password123"
-        // Remove this after fixing passwords in database
+        // generate password hash
         if (args.length > 0 && "genhash".equals(args[0])) {
-            String hash = PasswordHash.hashPassword("password123");
+            String hash = PasswordHash.hashPassword("password");
             System.out.println("\n========================================");
-            System.out.println("Password Hash for 'password123':");
+            System.out.println("Password Hash for 'password':");
             System.out.println(hash);
             System.out.println("========================================");
             System.out.println("\nUse this hash in MySQL:");
@@ -24,10 +21,10 @@ public class Main {
             return;
         }
         
-        // Set Look and Feel
+        // init ui
         Ui.initLookAndFeel();
 
-        // Schedule GUI creation on Event Dispatch Thread
+        // create gui
         SwingUtilities.invokeLater(() -> {
             try {
                 new LoginWindow().setVisible(true);

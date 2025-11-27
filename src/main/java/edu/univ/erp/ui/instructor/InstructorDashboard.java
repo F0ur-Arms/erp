@@ -333,8 +333,9 @@ public class InstructorDashboard extends BaseDashboard {
     }
 
     private JPanel actionBar() {
-        JPanel panel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel panel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
         panel.setOpaque(false);
+        panel.setBorder(BorderFactory.createEmptyBorder(16, 0, 0, 0));
         return panel;
     }
 

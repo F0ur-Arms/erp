@@ -4,6 +4,8 @@ import edu.univ.erp.auth.Session;
 import edu.univ.erp.data.AuthDAO;
 import edu.univ.erp.data.ErpDAO;
 import edu.univ.erp.domain.Course;
+import edu.univ.erp.domain.Instructor;
+import edu.univ.erp.domain.Student;
 import edu.univ.erp.domain.UserRole;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -12,9 +14,7 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Service layer for Admin operations
- */
+// admin service
 public class AdminService {
     private static final Logger logger = LoggerFactory.getLogger(AdminService.class);
 
@@ -28,13 +28,12 @@ public class AdminService {
         try {
             int userId = AuthDAO.createUser(username, password, role);
 
-            // Create profile in ERP DB based on role
+            // create erp profile
             if (role == UserRole.STUDENT) {
                 ErpDAO.createStudent(userId, additionalInfo1, additionalInfo2, additionalInfo3);
             } else if (role == UserRole.INSTRUCTOR) {
                 ErpDAO.createInstructor(userId, additionalInfo1);
             }
-            // ADMIN role doesn't need ERP profile
 
             return ServiceResult.success("User created successfully");
         } catch (SQLException e) {
@@ -52,7 +51,7 @@ public class AdminService {
             return ServiceResult.error("Only admins can create courses");
         }
 
-        // Validate
+        // validate
         if (code == null || code.trim().isEmpty()) {
             return ServiceResult.error("Course code cannot be empty");
         }
@@ -65,7 +64,7 @@ public class AdminService {
 
         List<String> branches = allowedBranches != null ? allowedBranches : List.of();
         
-        // Validate components if provided
+        // validate components
         if (components != null && !components.isEmpty()) {
             double totalPercentage = components.values().stream().mapToDouble(Double::doubleValue).sum();
             if (Math.abs(totalPercentage - 100.0) > 0.01) {
@@ -127,7 +126,7 @@ public class AdminService {
         }
 
         try {
-            // Verify course exists
+            // verify course exists
             Course course = ErpDAO.getCourse(courseCode);
             if (course == null) {
                 return ServiceResult.error("Course not found");
@@ -206,28 +205,129 @@ public class AdminService {
             return ServiceResult.error("Invalid user ID");
         }
 
-        // Prevent deleting the current logged-in user
+        // prevent self-deletion
         if (userId == session.getUserId()) {
             return ServiceResult.error("Cannot delete your own account");
         }
 
         try {
-            // Get user info to check role
+            // get user info
             AuthDAO.UserInfo userInfo = AuthDAO.getUserInfo(userId);
             if (userInfo == null) {
                 return ServiceResult.error("User not found");
             }
 
-            // Warn if trying to delete an admin (but allow it)
-            if (userInfo.getRole() == UserRole.ADMIN) {
-                // This is handled in the UI with confirmation dialog
-            }
-
-            // Delete user (cascade will handle related records)
+            // delete user
             AuthDAO.deleteUser(userId);
             return ServiceResult.success("User deleted successfully");
         } catch (SQLException e) {
             logger.error("Error deleting user", e);
+            return ServiceResult.error("Database error: " + e.getMessage());
+        }
+    }
+
+    public static ServiceResult updateUser(int userId, String username, UserRole role,
+                                         String additionalInfo1, String additionalInfo2, int additionalInfo3) {
+        Session session = Session.getInstance();
+        if (!session.isAdmin()) {
+            return ServiceResult.error("Only admins can update users");
+        }
+
+        if (userId <= 0) {
+            return ServiceResult.error("Invalid user ID");
+        }
+
+        try {
+            // get current user info
+            AuthDAO.UserInfo currentUserInfo = AuthDAO.getUserInfo(userId);
+            if (currentUserInfo == null) {
+                return ServiceResult.error("User not found");
+            }
+
+            UserRole currentRole = currentUserInfo.getRole();
+
+            // update username if changed
+            if (!username.equals(currentUserInfo.getUsername())) {
+                AuthDAO.updateUsername(userId, username);
+            }
+
+            // update role if changed
+            if (role != currentRole) {
+                AuthDAO.updateRole(userId, role);
+                
+                // handle profile migration
+                if (role == UserRole.STUDENT) {
+                    Student student = ErpDAO.getStudent(userId);
+                    if (student != null) {
+                        ErpDAO.updateStudent(userId, additionalInfo1, additionalInfo2, additionalInfo3);
+                    } else {
+                        ErpDAO.createStudent(userId, additionalInfo1, additionalInfo2, additionalInfo3);
+                    }
+                } else if (role == UserRole.INSTRUCTOR) {
+                    Instructor instructor = ErpDAO.getInstructor(userId);
+                    if (instructor != null) {
+                        ErpDAO.updateInstructor(userId, additionalInfo1);
+                    } else {
+                        ErpDAO.createInstructor(userId, additionalInfo1);
+                    }
+                }
+            } else {
+                // update profile
+                if (role == UserRole.STUDENT) {
+                    Student student = ErpDAO.getStudent(userId);
+                    if (student != null) {
+                        ErpDAO.updateStudent(userId, additionalInfo1, additionalInfo2, additionalInfo3);
+                    } else {
+                        return ServiceResult.error("Student profile not found");
+                    }
+                } else if (role == UserRole.INSTRUCTOR) {
+                    Instructor instructor = ErpDAO.getInstructor(userId);
+                    if (instructor != null) {
+                        ErpDAO.updateInstructor(userId, additionalInfo1);
+                    } else {
+                        return ServiceResult.error("Instructor profile not found");
+                    }
+                }
+            }
+
+            return ServiceResult.success("User updated successfully");
+        } catch (SQLException e) {
+            logger.error("Error updating user", e);
+            if (e.getMessage().contains("Duplicate entry") || e.getMessage().contains("username")) {
+                return ServiceResult.error("Username already exists");
+            }
+            return ServiceResult.error("Database error: " + e.getMessage());
+        }
+    }
+
+    public static ServiceResult unlockUser(int userId) {
+        Session session = Session.getInstance();
+        if (!session.isAdmin()) {
+            return ServiceResult.error("Only admins can unlock users");
+        }
+
+        if (userId <= 0) {
+            return ServiceResult.error("Invalid user ID");
+        }
+
+        try {
+            // check if user exists
+            AuthDAO.UserInfo userInfo = AuthDAO.getUserInfo(userId);
+            if (userInfo == null) {
+                return ServiceResult.error("User not found");
+            }
+
+            // check if locked
+            boolean isLocked = AuthDAO.isUserLocked(userId);
+            if (!isLocked) {
+                return ServiceResult.error("User account is not locked");
+            }
+
+            // unlock user
+            AuthDAO.unlockUser(userId);
+            return ServiceResult.success("User account unlocked successfully");
+        } catch (SQLException e) {
+            logger.error("Error unlocking user", e);
             return ServiceResult.error("Database error: " + e.getMessage());
         }
     }

@@ -1,39 +1,36 @@
-# How to Run - Quick Start Guide
+# How to Run
 
-## Prerequisites Check
+## Prerequisites
 
-Ensure you have:
-- Java 11+ installed (`java -version`)
-- Maven installed (`mvn -version`)
-- MySQL/MariaDB running (`mysql --version`)
+Make sure you have Java 11 or higher, Maven, and MySQL installed. You can check by running:
+- `java -version`
+- `mvn -version`
+- `mysql --version`
 
-## Step-by-Step Setup
+## Setup
 
-### 1. Database Setup (5 minutes)
+### Database Setup
 
-Open MySQL command line or MySQL Workbench and run:
+First, you need to create the databases. You can do this in MySQL Workbench or from the command line.
 
+If using MySQL Workbench, open it and run:
 ```sql
--- Create Auth Database
 SOURCE database/create_auth_db.sql;
-
--- Create ERP Database
 SOURCE database/create_erp_db.sql;
-
--- Seed Sample Data
 SOURCE database/seed_with_passwords.sql;
 ```
 
-Or use command line:
+Or from command line:
 ```bash
 mysql -u root -p < database/create_auth_db.sql
 mysql -u root -p < database/create_erp_db.sql
 mysql -u root -p < database/seed_with_passwords.sql
 ```
 
-### 2. Configure Database Connection (2 minutes)
+### Database Configuration
 
-Edit `src/main/resources/db.properties`:
+Edit the file `src/main/resources/db.properties` and put in your MySQL username and password:
+
 ```properties
 auth.db.url=jdbc:mysql://localhost:3306/univ_auth?useSSL=false&serverTimezone=UTC
 auth.db.user=root
@@ -44,116 +41,104 @@ erp.db.user=root
 erp.db.password=YOUR_MYSQL_PASSWORD
 ```
 
-### 3. Build Project (2 minutes)
+### Build the Project
 
+Navigate to the project folder and run:
 ```bash
-cd C:\Users\downb\OneDrive\Desktop\proj
 mvn clean compile
 ```
 
-**OR if you need to download dependencies first:**
+If dependencies aren't downloaded yet, use:
 ```bash
 mvn clean install
 ```
 
-### 4. Fix Passwords (If Login Fails)
+### Fix Passwords (If Needed)
 
-If you get "Incorrect username or password", generate a proper hash:
+If login doesn't work, you might need to regenerate password hashes. Run:
 ```bash
 mvn exec:java -Dexec.mainClass="edu.univ.erp.Main" -Dexec.args="genhash"
 ```
-Copy the printed hash and run in MySQL:
+
+This will print a hash. Copy it and run in MySQL:
 ```sql
 USE univ_auth;
 UPDATE users_auth SET password_hash = '<generated_hash>' WHERE username IN ('admin1', 'inst1', 'inst2', 'inst3', 'stu1', 'stu2', 'stu3', 'stu4');
 ```
 
-### 5. Run Application (30 seconds)
+### Run the Application
 
-**Option 1: Using Maven exec plugin (Recommended)**
+The easiest way is using Maven:
 ```bash
 mvn exec:java -Dexec.mainClass="edu.univ.erp.Main"
 ```
 
-**Option 2: Create executable JAR**
+Or you can build a JAR and run it:
 ```bash
 mvn clean package
 java -cp "target/classes;target/dependency/*" edu.univ.erp.Main
 ```
 
-**Option 3: Direct Java execution (if Maven dependencies are in local repo)**
-```bash
-mvn dependency:copy-dependencies
-java -cp "target/classes;target/dependency/*" edu.univ.erp.Main
-```
-
-**Option 4: Using your IDE (IntelliJ IDEA / Eclipse / NetBeans)**
-1. Open the project in your IDE
-2. Maven will auto-download dependencies
-3. Right-click `Main.java` → Run As → Java Application
+If you're using an IDE like IntelliJ or Eclipse, just open the project and run Main.java. The IDE will handle dependencies automatically.
 
 ## Login Credentials
 
-Use these accounts (password: `password123`):
+Default accounts (password is "password" for all):
+- admin1 / password (Admin)
+- inst1 / password (Instructor)
+- stu1 / password (Student)
+- stu2 / password (Student)
 
-- **Admin**: `admin1` / `password123`
-- **Instructor**: `inst1` / `password123`
-- **Student 1**: `stu1` / `password123`
-- **Student 2**: `stu2` / `password123`
+## Verify Everything Works
 
-## Verifying Setup
-
-### Check Databases Created:
+Check that databases were created:
 ```sql
-SHOW DATABASES;  -- Should see univ_auth and univ_erp
+SHOW DATABASES;
 USE univ_auth;
-SELECT * FROM users_auth;  -- Should see 4 users
+SELECT * FROM users_auth;
 USE univ_erp;
-SELECT * FROM students;  -- Should see 2 students
-SELECT * FROM courses;   -- Should see 5 courses
+SELECT * FROM students;
+SELECT * FROM courses;
 ```
 
-### Test Application Flow:
-1. Login as `stu1`
-2. Go to Course Catalog tab
-3. Try to register for CS101 (should succeed)
-4. View My Registrations (should show CS101)
-5. View Timetable (should show schedule)
-6. Logout and login as `admin1`
-7. Go to Maintenance tab
-8. Toggle Maintenance Mode ON
-9. Logout and login as `stu1`
-10. Try to register (should be blocked with message)
-11. Banner should appear at top
+Quick test:
+1. Login as stu1
+2. Go to Course Catalog
+3. Try registering for a course
+4. Check My Registrations to see if it appears
+5. Logout and login as admin1
+6. Go to Maintenance tab and toggle maintenance mode ON
+7. Logout and login as stu1 again
+8. Try to register - it should be blocked with a message
 
-## Common Issues
+## Troubleshooting
 
-**Issue**: "Maven is not installed or not in PATH"
-- **Solution**: See `INSTALL_MAVEN.md` for installation instructions
-- **Alternative**: Use your IDE (VS Code, IntelliJ, Eclipse) - they have built-in Maven support
-- **Quick fix**: Install Maven using Chocolatey: `choco install maven`
+Maven not found
+- Install Maven or use an IDE that has it built-in
+- On Windows, you can use Chocolatey: `choco install maven`
 
-**Issue**: "Connection refused" or "Cannot connect to database"
-- **Solution**: Verify MySQL is running and check `db.properties` credentials
+Can't connect to database
+- Make sure MySQL is running
+- Check your username and password in db.properties
 
-**Issue**: "Table doesn't exist"
-- **Solution**: Re-run the database creation scripts
+Tables don't exist
+- Run the database creation scripts again
 
-**Issue**: "Cannot login" or "Incorrect password"
-- **Solution**: Re-run seed script to reset passwords
+Can't login
+- Re-run the seed script to reset passwords
+- Or generate new password hashes using the genhash command
 
-**Issue**: Dependencies not found
-- **Solution**: Run `mvn clean install` to download all Maven dependencies
-- **IDE users**: Reload Maven project in your IDE - it will download dependencies automatically
+Dependencies not found
+- Run `mvn clean install` to download everything
+- In IDE, reload the Maven project
 
-## Next Steps
+## What to Try Next
 
-After successful setup:
-1. Test all three user roles
-2. Try maintenance mode toggle
-3. Test enrollment/registration flows
-4. Export transcript (CSV/PDF)
-5. Test grade entry and computation
+Once everything is working:
+- Test all three user roles
+- Try the maintenance mode toggle
+- Test registration and dropping courses
+- Export a transcript
+- Try entering grades as an instructor
 
-For detailed information, see `README.md`.
-
+For more details, check the README.md file.

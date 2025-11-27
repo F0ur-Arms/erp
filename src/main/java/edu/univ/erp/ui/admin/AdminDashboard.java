@@ -2,6 +2,8 @@ package edu.univ.erp.ui.admin;
 
 import edu.univ.erp.data.ErpDAO;
 import edu.univ.erp.domain.Course;
+import edu.univ.erp.domain.Instructor;
+import edu.univ.erp.domain.Student;
 import edu.univ.erp.domain.UserRole;
 import edu.univ.erp.service.AdminService;
 import edu.univ.erp.ui.BaseDashboard;
@@ -81,7 +83,7 @@ public class AdminDashboard extends BaseDashboard {
     }
 
     private JComponent buildUsersTab() {
-        usersModel = new DefaultTableModel(new Object[]{"User ID", "Username", "Role"}, 0) {
+        usersModel = new DefaultTableModel(new Object[]{"User ID", "Username", "Role", "Status"}, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
                 return false;
@@ -110,6 +112,20 @@ public class AdminDashboard extends BaseDashboard {
         addUserBtn.addActionListener(e -> showAddUserDialog());
         registerMaintenanceAwareButton(addUserBtn);
 
+        JButton editUserBtn = new JButton("Edit User");
+        Ui.styleSecondaryButton(editUserBtn);
+        editUserBtn.setMnemonic('E');
+        editUserBtn.setToolTipText("Edit selected user (Alt+E)");
+        editUserBtn.addActionListener(e -> showEditUserDialog());
+        registerMaintenanceAwareButton(editUserBtn);
+
+        JButton unlockUserBtn = new JButton("Unlock User");
+        Ui.styleSecondaryButton(unlockUserBtn);
+        unlockUserBtn.setMnemonic('U');
+        unlockUserBtn.setToolTipText("Unlock selected user account (Alt+U)");
+        unlockUserBtn.addActionListener(e -> unlockSelectedUser());
+        registerMaintenanceAwareButton(unlockUserBtn);
+
         JButton deleteUserBtn = new JButton("Delete User");
         Ui.styleDangerButton(deleteUserBtn);
         deleteUserBtn.setMnemonic('D');
@@ -119,6 +135,8 @@ public class AdminDashboard extends BaseDashboard {
 
         JPanel actions = createActionBar();
         actions.add(deleteUserBtn);
+        actions.add(unlockUserBtn);
+        actions.add(editUserBtn);
         actions.add(addUserBtn);
 
         JScrollPane scrollPane = createScrollPane(usersTable);
@@ -326,8 +344,9 @@ public class AdminDashboard extends BaseDashboard {
     }
 
     private JPanel createActionBar() {
-        JPanel panel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel panel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
         panel.setOpaque(false);
+        panel.setBorder(BorderFactory.createEmptyBorder(16, 0, 0, 0));
         return panel;
     }
 
@@ -430,7 +449,7 @@ public class AdminDashboard extends BaseDashboard {
             ((CardLayout) programSwitcher.getLayout()).show(programSwitcher, isStudent ? "STUDENT" : "OTHER");
             rollLabel.setText(isStudent ? "Roll Number" : "Department");
             programLabel.setText(isStudent ? "Program" : "Extra Info");
-            // Show/hide year field based on role
+            // show/hide year field
             yearLabel.setVisible(isStudent);
             yearSpinner.setVisible(isStudent);
         });
@@ -449,7 +468,7 @@ public class AdminDashboard extends BaseDashboard {
             String program = role == UserRole.STUDENT
                 ? (String) programCombo.getSelectedItem()
                 : programTextField.getText().trim();
-            // Year is only used for students, use 0 as default for instructors/admins
+            // year only for students
             int year = role == UserRole.STUDENT ? (Integer) yearSpinner.getValue() : 0;
 
             if (username.isEmpty() || password.isEmpty()) {
@@ -472,7 +491,7 @@ public class AdminDashboard extends BaseDashboard {
         footer.add(createBtn);
 
         card.add(header, BorderLayout.NORTH);
-        // Wrap form in scroll pane to ensure all fields are visible
+        // wrap in scroll pane
         JScrollPane formScroll = new JScrollPane(form);
         formScroll.setBorder(BorderFactory.createEmptyBorder());
         formScroll.getViewport().setBackground(Ui.Colors.CARD);
@@ -486,6 +505,179 @@ public class AdminDashboard extends BaseDashboard {
         dialog.setVisible(true);
     }
 
+    private void showEditUserDialog() {
+        int selectedRow = usersTable.getSelectedRow();
+        if (selectedRow < 0) {
+            JOptionPane.showMessageDialog(this,
+                "Please select a user to edit.",
+                "No Selection", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        // get model row
+        int modelRow = usersTable.convertRowIndexToModel(selectedRow);
+        int userId = (Integer) usersModel.getValueAt(modelRow, 0);
+        String currentUsername = (String) usersModel.getValueAt(modelRow, 1);
+        String roleStr = (String) usersModel.getValueAt(modelRow, 2);
+        UserRole currentRole = UserRole.valueOf(roleStr);
+
+        // get current user
+        try {
+            var userInfo = edu.univ.erp.data.AuthDAO.getUserInfo(userId);
+            if (userInfo == null) {
+                JOptionPane.showMessageDialog(this, "User not found.", "Error", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
+            // get profile info
+            String rollNo = "";
+            String program = "";
+            int year = DEFAULT_YEAR;
+            String department = "";
+
+            if (currentRole == UserRole.STUDENT) {
+                var student = ErpDAO.getStudent(userId);
+                if (student != null) {
+                    rollNo = student.getRollNo();
+                    program = student.getProgram();
+                    year = student.getYear();
+                }
+            } else if (currentRole == UserRole.INSTRUCTOR) {
+                var instructor = ErpDAO.getInstructor(userId);
+                if (instructor != null) {
+                    department = instructor.getDepartment();
+                }
+            }
+
+            JDialog dialog = createDialog("Edit User", 520, 420);
+
+            JPanel card = Ui.createContentCard();
+            card.setLayout(new BorderLayout(12, 12));
+
+            JLabel heading = createHeadingLabel("Edit user");
+            JLabel subtitle = new JLabel("Update user information and profile details.");
+            subtitle.setForeground(Ui.Colors.TEXT_MUTED);
+            subtitle.setFont(Ui.Metrics.FONT_BASE);
+
+            JPanel header = new JPanel();
+            header.setOpaque(false);
+            header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
+            header.add(heading);
+            header.add(Box.createVerticalStrut(4));
+            header.add(subtitle);
+
+            JPanel form = new JPanel(new GridBagLayout());
+            form.setOpaque(false);
+            GridBagConstraints gbc = new GridBagConstraints();
+            gbc.insets = new Insets(6, 6, 6, 6);
+            gbc.anchor = GridBagConstraints.WEST;
+            gbc.fill = GridBagConstraints.HORIZONTAL;
+            gbc.weightx = 1.0;
+
+            JTextField usernameField = new JTextField(currentUsername);
+            JComboBox<String> roleCombo = new JComboBox<>(new String[]{"STUDENT", "INSTRUCTOR", "ADMIN"});
+            roleCombo.setSelectedItem(roleStr);
+            JTextField rollField = new JTextField(rollNo);
+            JTextField programTextField = new JTextField(department);
+            JComboBox<String> programCombo = new JComboBox<>(STUDENT_PROGRAMS);
+            if (currentRole == UserRole.STUDENT && !program.isEmpty()) {
+                programCombo.setSelectedItem(program);
+            }
+            JPanel programSwitcher = new JPanel(new CardLayout());
+            programSwitcher.setOpaque(false);
+            programSwitcher.add(programCombo, "STUDENT");
+            programSwitcher.add(programTextField, "OTHER");
+            ((CardLayout) programSwitcher.getLayout()).show(programSwitcher, 
+                currentRole == UserRole.STUDENT ? "STUDENT" : "OTHER");
+
+            Ui.styleTextField(usernameField);
+            Ui.styleTextField(rollField);
+            Ui.styleTextField(programTextField);
+            Ui.styleFilterPill(roleCombo);
+            Ui.styleFilterPill(programCombo);
+
+            int minYear = minimumAcademicYear();
+            int maxYear = maximumAcademicYear();
+            int initialYear = Math.max(minYear, Math.min(maxYear, year));
+            JSpinner yearSpinner = new JSpinner(new SpinnerNumberModel(initialYear, minYear, maxYear, 1));
+            configureYearSpinner(yearSpinner, 140);
+
+            addFormRow(form, gbc, 0, "Username", usernameField);
+            addFormRow(form, gbc, 1, "Role", roleCombo);
+            JLabel rollLabel = addFormRow(form, gbc, 2, "Roll Number", rollField);
+            JLabel programLabel = addFormRow(form, gbc, 3, "Program", programSwitcher);
+            JLabel yearLabel = addFormRow(form, gbc, 4, "Year", yearSpinner);
+
+            // set visibility
+            boolean isStudent = currentRole == UserRole.STUDENT;
+            rollLabel.setText(isStudent ? "Roll Number" : "Department");
+            programLabel.setText(isStudent ? "Program" : "Department");
+            yearLabel.setVisible(isStudent);
+            yearSpinner.setVisible(isStudent);
+
+            roleCombo.addActionListener(e -> {
+                UserRole selectedRole = UserRole.valueOf((String) roleCombo.getSelectedItem());
+                boolean isStudentNow = selectedRole == UserRole.STUDENT;
+                ((CardLayout) programSwitcher.getLayout()).show(programSwitcher, isStudentNow ? "STUDENT" : "OTHER");
+                rollLabel.setText(isStudentNow ? "Roll Number" : "Department");
+                programLabel.setText(isStudentNow ? "Program" : "Department");
+                yearLabel.setVisible(isStudentNow);
+                yearSpinner.setVisible(isStudentNow);
+            });
+
+            JButton cancelBtn = new JButton("Cancel");
+            Ui.styleSecondaryButton(cancelBtn);
+            cancelBtn.addActionListener(e -> dialog.dispose());
+
+            JButton updateBtn = new JButton("Update");
+            Ui.stylePrimaryButton(updateBtn);
+            updateBtn.addActionListener(e -> {
+                String username = usernameField.getText().trim();
+                UserRole role = UserRole.valueOf((String) roleCombo.getSelectedItem());
+                String identifier = rollField.getText().trim();
+                String programOrDept = role == UserRole.STUDENT
+                    ? (String) programCombo.getSelectedItem()
+                    : programTextField.getText().trim();
+                int yearValue = role == UserRole.STUDENT ? (Integer) yearSpinner.getValue() : 0;
+
+                if (username.isEmpty()) {
+                    JOptionPane.showMessageDialog(dialog, "Username is required.", "Validation", JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
+
+                var result = AdminService.updateUser(userId, username, role, identifier, programOrDept, yearValue);
+                if (result.isSuccess()) {
+                    JOptionPane.showMessageDialog(dialog, result.getMessage(), "Success", JOptionPane.INFORMATION_MESSAGE);
+                    dialog.dispose();
+                    refreshUsers();
+                } else {
+                    JOptionPane.showMessageDialog(dialog, result.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+                }
+            });
+
+            JPanel footer = createActionBar();
+            footer.add(cancelBtn);
+            footer.add(updateBtn);
+
+            card.add(header, BorderLayout.NORTH);
+            JScrollPane formScroll = new JScrollPane(form);
+            formScroll.setBorder(BorderFactory.createEmptyBorder());
+            formScroll.getViewport().setBackground(Ui.Colors.CARD);
+            formScroll.setPreferredSize(new Dimension(500, 300));
+            card.add(formScroll, BorderLayout.CENTER);
+            card.add(footer, BorderLayout.SOUTH);
+
+            dialog.add(card, BorderLayout.CENTER);
+            dialog.pack();
+            dialog.setLocationRelativeTo(this);
+            dialog.setVisible(true);
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this,
+                "Error loading user data: " + e.getMessage(),
+                "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
     private void deleteSelectedUser() {
         int selectedRow = usersTable.getSelectedRow();
         if (selectedRow < 0) {
@@ -495,13 +687,13 @@ public class AdminDashboard extends BaseDashboard {
             return;
         }
 
-        // Get the actual model row (accounting for sorting)
+        // get model row
         int modelRow = usersTable.convertRowIndexToModel(selectedRow);
         int userId = (Integer) usersModel.getValueAt(modelRow, 0);
         String username = (String) usersModel.getValueAt(modelRow, 1);
         String role = (String) usersModel.getValueAt(modelRow, 2);
 
-        // Get current user ID to prevent self-deletion
+        // prevent self-deletion
         int currentUserId = edu.univ.erp.auth.Session.getInstance().getUserId();
         if (userId == currentUserId) {
             JOptionPane.showMessageDialog(this,
@@ -510,7 +702,7 @@ public class AdminDashboard extends BaseDashboard {
             return;
         }
 
-        // Confirmation dialog with warning for admins
+        // confirmation dialog
         String message;
         int messageType;
         if ("ADMIN".equals(role)) {
@@ -599,7 +791,7 @@ public class AdminDashboard extends BaseDashboard {
             branchPanel.add(box);
         }
 
-        // Course components section
+        // course components
         JPanel componentsPanel = new JPanel();
         componentsPanel.setLayout(new BoxLayout(componentsPanel, BoxLayout.Y_AXIS));
         componentsPanel.setOpaque(false);
@@ -703,7 +895,7 @@ public class AdminDashboard extends BaseDashboard {
                 allowedBranches = Collections.emptyList();
             }
             
-            // Collect components
+            // collect components
             Map<String, Double> components = new LinkedHashMap<>();
             for (JPanel row : componentRows) {
                 JTextField nameField = (JTextField) row.getComponent(1);
@@ -792,7 +984,7 @@ public class AdminDashboard extends BaseDashboard {
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
 
-        // Course selection dropdown - MUST BE FIRST FIELD
+        // course dropdown (must be first)
         JComboBox<String> courseCodeCombo = new JComboBox<>();
         courseCodeCombo.setEditable(false);
         courseCodeCombo.addItem("-- Select Course --");
@@ -813,7 +1005,7 @@ public class AdminDashboard extends BaseDashboard {
         Ui.styleFilterPill(courseCodeCombo);
         courseCodeCombo.setPreferredSize(new Dimension(350, 32));
         
-        // Days selection (checkboxes)
+        // days selection
         JPanel daysPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
         daysPanel.setOpaque(false);
         JCheckBox monCheck = new JCheckBox("Mon");
@@ -837,11 +1029,11 @@ public class AdminDashboard extends BaseDashboard {
         daysPanel.add(thuCheck);
         daysPanel.add(friCheck);
         
-        // Time selection
+        // time selection
         JPanel timePanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
         timePanel.setOpaque(false);
         
-        // Start time
+        // start time
         JSpinner startHourSpinner = new JSpinner(new SpinnerNumberModel(9, 0, 23, 1));
         JSpinner startMinSpinner = new JSpinner(new SpinnerNumberModel(0, 0, 59, 15));
         Ui.styleSpinner(startHourSpinner);
@@ -858,7 +1050,7 @@ public class AdminDashboard extends BaseDashboard {
         timeToLabel.setForeground(Ui.Colors.TEXT_BODY);
         timeToLabel.setPreferredSize(new Dimension(30, 32));
         
-        // End time
+        // end time
         JSpinner endHourSpinner = new JSpinner(new SpinnerNumberModel(10, 0, 23, 1));
         JSpinner endMinSpinner = new JSpinner(new SpinnerNumberModel(30, 0, 59, 15));
         Ui.styleSpinner(endHourSpinner);
@@ -919,13 +1111,13 @@ public class AdminDashboard extends BaseDashboard {
                 return;
             }
             
-            // Extract course code from "CODE - Title" format
+            // extract course code
             String selectedText = selected.toString();
             String courseCode = selectedText.contains(" - ") 
                 ? selectedText.substring(0, selectedText.indexOf(" - ")).trim()
                 : selectedText.trim();
             
-            // Build days string
+            // build days string
             List<String> selectedDays = new ArrayList<>();
             if (monCheck.isSelected()) selectedDays.add("Mon");
             if (tueCheck.isSelected()) selectedDays.add("Tue");
@@ -938,13 +1130,13 @@ public class AdminDashboard extends BaseDashboard {
                 return;
             }
             
-            // Build time string
+            // build time string
             int startHour = (Integer) startHourSpinner.getValue();
             int startMin = (Integer) startMinSpinner.getValue();
             int endHour = (Integer) endHourSpinner.getValue();
             int endMin = (Integer) endMinSpinner.getValue();
             
-            // Validate time
+            // validate time
             if (endHour < startHour || (endHour == startHour && endMin <= startMin)) {
                 JOptionPane.showMessageDialog(dialog, "End time must be after start time.", "Validation", JOptionPane.WARNING_MESSAGE);
                 return;
@@ -981,7 +1173,7 @@ public class AdminDashboard extends BaseDashboard {
         footer.add(createBtn);
 
         card.add(header, BorderLayout.NORTH);
-        // Wrap form in scroll pane to ensure all fields are visible, especially the Course field
+        // wrap in scroll pane, especially the Course field
         JScrollPane formScroll = new JScrollPane(form);
         formScroll.setBorder(BorderFactory.createEmptyBorder());
         formScroll.getViewport().setBackground(Ui.Colors.CARD);
@@ -1141,16 +1333,77 @@ public class AdminDashboard extends BaseDashboard {
         try {
             var users = edu.univ.erp.data.AuthDAO.getAllUsers();
             for (var user : users) {
+                String status = "Active";
+                try {
+                    boolean isLocked = edu.univ.erp.data.AuthDAO.isUserLocked(user.getUserId());
+                    if (isLocked) {
+                        status = "🔒 Locked";
+                    } else if (!"ACTIVE".equals(user.getStatus())) {
+                        status = user.getStatus();
+                    }
+                } catch (Exception e) {
+                    // If we can't check lock status, just use the status from user info
+                    if (!"ACTIVE".equals(user.getStatus())) {
+                        status = user.getStatus();
+                    }
+                }
+                
                 usersModel.addRow(new Object[]{
                     user.getUserId(),
                     user.getUsername(),
-                    user.getRole().name()
+                    user.getRole().name(),
+                    status
                 });
             }
         } catch (Exception e) {
             JOptionPane.showMessageDialog(this,
                 "Error loading users: " + e.getMessage(),
                 "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void unlockSelectedUser() {
+        int selectedRow = usersTable.getSelectedRow();
+        if (selectedRow < 0) {
+            JOptionPane.showMessageDialog(this,
+                "Please select a user to unlock.",
+                "No Selection", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        // get model row
+        int modelRow = usersTable.convertRowIndexToModel(selectedRow);
+        int userId = (Integer) usersModel.getValueAt(modelRow, 0);
+        String username = (String) usersModel.getValueAt(modelRow, 1);
+        String status = (String) usersModel.getValueAt(modelRow, 3);
+
+        // Check if user is actually locked
+        if (!status.contains("Locked")) {
+            JOptionPane.showMessageDialog(this,
+                "This user account is not locked.",
+                "Not Locked", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+
+        // Confirmation dialog
+        int confirm = JOptionPane.showConfirmDialog(this,
+            String.format("Unlock account for user '%s' (ID: %d)?", username, userId),
+            "Confirm Unlock",
+            JOptionPane.YES_NO_OPTION,
+            JOptionPane.QUESTION_MESSAGE);
+
+        if (confirm == JOptionPane.YES_OPTION) {
+            var result = AdminService.unlockUser(userId);
+            if (result.isSuccess()) {
+                JOptionPane.showMessageDialog(this,
+                    result.getMessage(),
+                    "Success", JOptionPane.INFORMATION_MESSAGE);
+                refreshUsers();
+            } else {
+                JOptionPane.showMessageDialog(this,
+                    result.getMessage(),
+                    "Error", JOptionPane.ERROR_MESSAGE);
+            }
         }
     }
 

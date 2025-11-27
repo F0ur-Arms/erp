@@ -1,11 +1,11 @@
 -- Enhanced Seed Data with Comprehensive Test Data
 -- Run this AFTER creating the databases
--- Password for all accounts: password123
+-- Password for all accounts: password
 
 USE univ_auth;
 
 -- Insert users with bcrypt hashed passwords
--- Password for all accounts: password123
+-- Password for all accounts: password
 INSERT INTO users_auth (username, role, password_hash, status) VALUES
 ('admin1', 'ADMIN', '$2a$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'ACTIVE'),
 ('inst1', 'INSTRUCTOR', '$2a$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'ACTIVE'),

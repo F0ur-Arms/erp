@@ -15,13 +15,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Service layer for Instructor operations
- */
+// instructor service
 public class InstructorService {
     private static final Logger logger = LoggerFactory.getLogger(InstructorService.class);
 
-    // Default weights: QUIZ=20%, MIDTERM=30%, END_SEM=50% (used as fallback if course has no components)
+    // default weights: quiz 20%, midterm 30%, end_sem 50%
     private static final double QUIZ_WEIGHT = 0.20;
     private static final double MIDTERM_WEIGHT = 0.30;
     private static final double END_SEM_WEIGHT = 0.50;

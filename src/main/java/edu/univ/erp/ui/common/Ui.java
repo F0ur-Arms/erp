@@ -41,7 +41,7 @@ public final class Ui {
     public static final class Metrics {
         private Metrics() {}
         public static final int ARC = 6;
-        public static final Insets CARD_PADDING = new Insets(16, 16, 16, 16);
+        public static final Insets CARD_PADDING = new Insets(20, 20, 20, 20);
         public static final Insets BASE_PADDING = new Insets(12, 12, 12, 12);
         public static final Font FONT_BASE = new Font("Segoe UI", Font.PLAIN, 13);
         public static final Font FONT_HEADING = new Font("Segoe UI", Font.BOLD, 16);
@@ -86,6 +86,12 @@ public final class Ui {
             UIManager.put("TabbedPane.arc", Metrics.ARC);
             UIManager.put("TabbedPane.contentAreaColor", Colors.CARD);
             UIManager.put("TabbedPane.hasFullBorder", false);
+            UIManager.put("TabbedPane.tabInsets", new InsetsUIResource(10, 20, 10, 20));
+            UIManager.put("TabbedPane.selectedBackground", Colors.CARD);
+            UIManager.put("TabbedPane.selectedForeground", Colors.TEXT_HEADING);
+            UIManager.put("TabbedPane.underlineColor", Colors.PRIMARY);
+            UIManager.put("TabbedPane.underlineHeight", 3);
+            UIManager.put("TabbedPane.tabSeparatorFullHeight", true);
 
             UIManager.put("TextField.background", Colors.CARD);
             UIManager.put("PasswordField.background", Colors.CARD);
@@ -95,31 +101,38 @@ public final class Ui {
         }
     }
 
-    public static JPanel createHeader(String title, String username) {
+    public static JPanel createHeader(String title, String avatarText) {
         JPanel header = new JPanel(new BorderLayout(12, 0));
         header.setBackground(Colors.CARD);
         header.setBorder(BorderFactory.createCompoundBorder(
             BorderFactory.createMatteBorder(0, 0, 1, 0, Colors.BORDER_SOFT),
-            BorderFactory.createEmptyBorder(10, 16, 10, 16)
+            BorderFactory.createEmptyBorder(12, 20, 12, 20)
         ));
-        header.setPreferredSize(new Dimension(0, 56));
-        header.setMaximumSize(new Dimension(Integer.MAX_VALUE, 56));
+        header.setPreferredSize(new Dimension(0, 60));
+        header.setMinimumSize(new Dimension(0, 60));
+        header.setMaximumSize(new Dimension(Integer.MAX_VALUE, 60));
 
-        JPanel leading = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 6));
+        JPanel leading = new JPanel();
+        leading.setLayout(new BoxLayout(leading, BoxLayout.X_AXIS));
         leading.setOpaque(false);
-        leading.add(createAvatar(username));
+        leading.setAlignmentY(Component.CENTER_ALIGNMENT);
+        JComponent avatar = createAvatar(avatarText);
+        avatar.setAlignmentY(Component.CENTER_ALIGNMENT);
+        leading.add(avatar);
+        leading.add(Box.createHorizontalStrut(12));
 
         JLabel titleLabel = new JLabel(title);
         titleLabel.setFont(Metrics.FONT_HEADING);
         titleLabel.setForeground(Colors.TEXT_HEADING);
+        titleLabel.setAlignmentY(Component.CENTER_ALIGNMENT);
         leading.add(titleLabel);
 
         JPanel center = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 8));
         center.setOpaque(false);
 
-        JPanel trailing = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 6));
+        JPanel trailing = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         trailing.setOpaque(false);
-        trailing.setPreferredSize(new Dimension(200, 36)); // Reserve space for username + logout
+        trailing.setPreferredSize(new Dimension(120, 36)); // Reserve space for logout button
 
         header.add(leading, BorderLayout.WEST);
         header.add(center, BorderLayout.CENTER);
@@ -137,30 +150,33 @@ public final class Ui {
         return child instanceof JPanel ? (JPanel) child : null;
     }
 
-    public static JComponent createAvatar(String username) {
+    public static JComponent createAvatar(String text) {
         String initials = "U";
-        if (username != null && !username.isBlank()) {
-            initials = username.substring(0, 1).toUpperCase();
+        if (text != null && !text.isBlank()) {
+            initials = text.substring(0, 1).toUpperCase();
         }
-        String tooltip = (username != null && !username.isBlank()) ? username : "User";
+        String tooltip = (text != null && !text.isBlank()) ? text : "User";
 
         return new JLabel(initials, SwingConstants.CENTER) {
             {
                 setPreferredSize(new Dimension(40, 40));
+                setMinimumSize(new Dimension(40, 40));
+                setMaximumSize(new Dimension(40, 40));
                 setFont(new Font("Segoe UI", Font.BOLD, 16));
-                setForeground(Colors.PRIMARY);
+                setForeground(Color.WHITE);
                 setToolTipText(tooltip);
+                setOpaque(false);
             }
 
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(new Color(Colors.PRIMARY.getRed(), Colors.PRIMARY.getGreen(), Colors.PRIMARY.getBlue(), 28));
-                g2.fillOval(0, 0, getWidth(), getHeight());
                 g2.setColor(Colors.PRIMARY);
-                g2.setStroke(new BasicStroke(1.2f));
-                g2.drawOval(0, 0, getWidth() - 1, getHeight() - 1);
+                int size = Math.min(getWidth(), getHeight());
+                int x = (getWidth() - size) / 2;
+                int y = (getHeight() - size) / 2;
+                g2.fillOval(x, y, size, size);
                 g2.dispose();
                 super.paintComponent(g);
             }
@@ -173,8 +189,15 @@ public final class Ui {
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(new Color(0, 0, 0, 15));
-                g2.fillRoundRect(4, 6, getWidth() - 8, getHeight() - 8, Metrics.ARC * 2, Metrics.ARC * 2);
+                
+                // Enhanced shadow with multiple layers
+                for (int i = 0; i < 3; i++) {
+                    int offset = i + 1;
+                    int alpha = 8 - (i * 2);
+                    g2.setColor(new Color(0, 0, 0, alpha));
+                    g2.fillRoundRect(offset, offset + 2, getWidth() - (offset * 2), getHeight() - (offset * 2), Metrics.ARC * 2, Metrics.ARC * 2);
+                }
+                
                 g2.setColor(Colors.CARD);
                 g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, Metrics.ARC * 2, Metrics.ARC * 2);
                 g2.setColor(Colors.BORDER_SOFT);
@@ -218,9 +241,13 @@ public final class Ui {
         button.setBackground(Colors.PRIMARY);
         button.setForeground(Color.WHITE);
         button.setFont(Metrics.FONT_BUTTON);
-        button.setBorder(BorderFactory.createEmptyBorder(10, 16, 10, 16));
+        button.setBorder(BorderFactory.createEmptyBorder(10, 20, 10, 20));
         button.setFocusPainted(false);
         button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        Dimension prefSize = button.getPreferredSize();
+        if (prefSize.height < 38) {
+            button.setPreferredSize(new Dimension(prefSize.width, 38));
+        }
     }
 
     public static void styleSecondaryButton(AbstractButton button) {
@@ -230,10 +257,14 @@ public final class Ui {
         button.setFont(Metrics.FONT_BUTTON);
         button.setBorder(BorderFactory.createCompoundBorder(
             roundedBorder(Colors.PRIMARY, 1, Metrics.ARC),
-            BorderFactory.createEmptyBorder(9, 16, 9, 16)
+            BorderFactory.createEmptyBorder(9, 20, 9, 20)
         ));
         button.setFocusPainted(false);
         button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        Dimension prefSize = button.getPreferredSize();
+        if (prefSize.height < 38) {
+            button.setPreferredSize(new Dimension(prefSize.width, 38));
+        }
     }
 
     public static void styleTertiaryButton(AbstractButton button) {
@@ -249,9 +280,13 @@ public final class Ui {
         button.setBackground(Colors.DANGER);
         button.setForeground(Color.WHITE);
         button.setFont(Metrics.FONT_BUTTON);
-        button.setBorder(BorderFactory.createEmptyBorder(9, 18, 9, 18));
+        button.setBorder(BorderFactory.createEmptyBorder(10, 20, 10, 20));
         button.setFocusPainted(false);
         button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        Dimension prefSize = button.getPreferredSize();
+        if (prefSize.height < 38) {
+            button.setPreferredSize(new Dimension(prefSize.width, 38));
+        }
     }
 
     public static void styleFilterPill(JComponent component) {
@@ -282,6 +317,7 @@ public final class Ui {
         styleTextField(search);
         search.putClientProperty("JTextField.placeholderText", placeholder);
         search.setToolTipText(placeholder);
+        search.setPreferredSize(new Dimension(search.getPreferredSize().width, 38));
         return search;
     }
 
@@ -309,7 +345,7 @@ public final class Ui {
     }
 
     public static void beautifyTable(JTable table) {
-        table.setRowHeight(30);
+        table.setRowHeight(36);
         table.setShowGrid(false);
         table.setIntercellSpacing(new Dimension(0, 0));
         table.setFillsViewportHeight(true);
@@ -321,11 +357,15 @@ public final class Ui {
 
         JTableHeader header = table.getTableHeader();
         if (header != null) {
-            header.setPreferredSize(new Dimension(header.getPreferredSize().width, 36));
+            header.setPreferredSize(new Dimension(header.getPreferredSize().width, 42));
             header.setFont(Metrics.FONT_SUBHEADING);
-            header.setBackground(Colors.CARD);
+            header.setBackground(new Color(Colors.CARD.getRGB()));
             header.setForeground(Colors.TEXT_HEADING);
             header.setReorderingAllowed(true);
+            header.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, Colors.BORDER_SOFT),
+                BorderFactory.createEmptyBorder(8, 12, 8, 12)
+            ));
         }
     }
 
@@ -448,7 +488,7 @@ public final class Ui {
             }
             if (component instanceof JLabel) {
                 JLabel label = (JLabel) component;
-                label.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
+                label.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
             }
             return component;
         }

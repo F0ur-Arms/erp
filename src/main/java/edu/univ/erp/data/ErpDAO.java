@@ -11,12 +11,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * Data Access Object for ERP DB
- */
+// erp db access
 public class ErpDAO {
 
-    // Student operations
+    // student ops
     public static Student getStudent(int userId) throws SQLException {
         String sql = "SELECT user_id, roll_no, program, year FROM students WHERE user_id = ?";
         try (Connection conn = DatabaseConfig.getErpConnection();
@@ -85,7 +83,7 @@ public class ErpDAO {
         return null;
     }
 
-    // Instructor operations
+    // instructor ops
     public static Instructor getInstructor(int userId) throws SQLException {
         String sql = "SELECT user_id, department FROM instructors WHERE user_id = ?";
         try (Connection conn = DatabaseConfig.getErpConnection();
@@ -109,10 +107,37 @@ public class ErpDAO {
         }
     }
 
-    /**
-     * Get all instructors with their usernames
-     * Returns a list of arrays: [userId, username, department]
-     */
+    // update student
+    public static void updateStudent(int userId, String rollNo, String program, int year) throws SQLException {
+        String sql = "UPDATE students SET roll_no = ?, program = ?, year = ? WHERE user_id = ?";
+        try (Connection conn = DatabaseConfig.getErpConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, rollNo);
+            stmt.setString(2, program);
+            stmt.setInt(3, year);
+            stmt.setInt(4, userId);
+            int rowsAffected = stmt.executeUpdate();
+            if (rowsAffected == 0) {
+                throw new SQLException("Student profile not found");
+            }
+        }
+    }
+
+    // update instructor
+    public static void updateInstructor(int userId, String department) throws SQLException {
+        String sql = "UPDATE instructors SET department = ? WHERE user_id = ?";
+        try (Connection conn = DatabaseConfig.getErpConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, department);
+            stmt.setInt(2, userId);
+            int rowsAffected = stmt.executeUpdate();
+            if (rowsAffected == 0) {
+                throw new SQLException("Instructor profile not found");
+            }
+        }
+    }
+
+    // get all instructors
     public static List<Object[]> getAllInstructorsWithUsernames() throws SQLException {
         List<Object[]> instructors = new ArrayList<>();
         String sql = "SELECT i.user_id, u.username, i.department " +
@@ -133,7 +158,7 @@ public class ErpDAO {
         return instructors;
     }
 
-    // Course operations
+    // course ops
     public static List<Course> getAllCourses() throws SQLException {
         List<Course> courses = new ArrayList<>();
         String sql = "SELECT code, title, credits, allowed_branches FROM courses ORDER BY code";
@@ -185,7 +210,7 @@ public class ErpDAO {
                 stmt.executeUpdate();
             }
             
-            // Insert course components if provided
+            // insert components
             if (components != null && !components.isEmpty()) {
                 String compSql = "INSERT INTO course_components (course_code, component_name, percentage) VALUES (?, ?, ?)";
                 try (PreparedStatement compStmt = conn.prepareStatement(compSql)) {
@@ -246,7 +271,7 @@ public class ErpDAO {
         }
     }
 
-    // Section operations
+    // section ops
     public static List<SectionInfo> getSectionsWithDetails(String semester, int year) throws SQLException {
         List<SectionInfo> sections = new ArrayList<>();
         String sql = "SELECT s.id, s.course_code, c.title, c.credits, c.allowed_branches, s.instructor_id, " +
@@ -365,7 +390,7 @@ public class ErpDAO {
         }
     }
 
-    // Enrollment operations
+    // enrollment ops
     public static int getEnrolledCount(int sectionId) throws SQLException {
         String sql = "SELECT COUNT(*) as count FROM enrollments WHERE section_id = ? AND status = 'ENROLLED'";
         try (Connection conn = DatabaseConfig.getErpConnection();
@@ -449,7 +474,7 @@ public class ErpDAO {
 
     public static List<EnrollmentInfo> getSectionEnrollments(int sectionId) throws SQLException {
         List<EnrollmentInfo> enrollments = new ArrayList<>();
-        // Only get enrollments if section exists, has a valid course, and student exists in auth table
+        // get enrollments if valid
         String sql = "SELECT e.id, e.student_id, st.roll_no, st.program, st.year, " +
                      "s.course_code, c.title, e.status, s.day_time, s.room " +
                      "FROM enrollments e " +
@@ -484,9 +509,7 @@ public class ErpDAO {
         return enrollments;
     }
     
-    /**
-     * Clean up orphaned enrollments (enrollments for students that don't exist or are inactive)
-     */
+    // cleanup orphaned enrollments
     public static int cleanupOrphanedEnrollments() throws SQLException {
         String sql = "DELETE e FROM enrollments e " +
                      "LEFT JOIN students st ON e.student_id = st.user_id " +
@@ -498,9 +521,7 @@ public class ErpDAO {
         }
     }
     
-    /**
-     * Check if a section exists and is valid
-     */
+    // check if section valid
     public static boolean sectionExists(int sectionId) throws SQLException {
         String sql = "SELECT COUNT(*) FROM sections s " +
                      "INNER JOIN courses c ON s.course_code = c.code " +
@@ -516,7 +537,7 @@ public class ErpDAO {
         return false;
     }
 
-    // Grade operations
+    // grade ops
     public static List<Grade> getEnrollmentGrades(int enrollmentId) throws SQLException {
         List<Grade> grades = new ArrayList<>();
         String sql = "SELECT id, enrollment_id, component, score, final_grade FROM grades WHERE enrollment_id = ?";
@@ -539,14 +560,14 @@ public class ErpDAO {
         String checkSql = "SELECT id FROM grades WHERE enrollment_id = ? AND component = ?";
         
         try (Connection conn = DatabaseConfig.getErpConnection()) {
-            // Check if exists
+            // check if exists
             PreparedStatement checkStmt = conn.prepareStatement(checkSql);
             checkStmt.setInt(1, enrollmentId);
             checkStmt.setString(2, component);
             ResultSet rs = checkStmt.executeQuery();
             
             if (rs.next()) {
-                // Update
+                // update
                 String updateSql = "UPDATE grades SET score = ? WHERE enrollment_id = ? AND component = ?";
                 PreparedStatement updateStmt = conn.prepareStatement(updateSql);
                 updateStmt.setDouble(1, score);
@@ -554,7 +575,7 @@ public class ErpDAO {
                 updateStmt.setString(3, component);
                 updateStmt.executeUpdate();
             } else {
-                // Insert
+                // insert
                 PreparedStatement insertStmt = conn.prepareStatement(sql);
                 insertStmt.setInt(1, enrollmentId);
                 insertStmt.setString(2, component);
@@ -607,7 +628,7 @@ public class ErpDAO {
         return grades;
     }
 
-    // Settings operations
+    // settings ops
     public static boolean isMaintenanceMode() throws SQLException {
         String sql = "SELECT value FROM settings WHERE key_name = 'maintenance_mode'";
         try (Connection conn = DatabaseConfig.getErpConnection();
@@ -632,7 +653,7 @@ public class ErpDAO {
         }
     }
 
-    // Helper classes for complex queries
+    // helper classes
     public static class SectionInfo {
         private int sectionId;
         private String courseCode;
@@ -648,7 +669,7 @@ public class ErpDAO {
         private String semester;
         private int year;
 
-        // Getters and setters
+        // getters/setters
         public int getSectionId() { return sectionId; }
         public void setSectionId(int sectionId) { this.sectionId = sectionId; }
         public String getCourseCode() { return courseCode; }
@@ -714,7 +735,7 @@ public class ErpDAO {
         private String room;
         private String status;
 
-        // Getters and setters
+        // getters/setters
         public int getEnrollmentId() { return enrollmentId; }
         public void setEnrollmentId(int enrollmentId) { this.enrollmentId = enrollmentId; }
         public int getSectionId() { return sectionId; }
@@ -752,7 +773,7 @@ public class ErpDAO {
         private String semester;
         private int year;
 
-        // Getters and setters
+        // getters/setters
         public int getEnrollmentId() { return enrollmentId; }
         public void setEnrollmentId(int enrollmentId) { this.enrollmentId = enrollmentId; }
         public String getCourseCode() { return courseCode; }

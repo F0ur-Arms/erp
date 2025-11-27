@@ -13,9 +13,7 @@ import java.util.List;
 
 import edu.univ.erp.service.CommonService;
 
-/**
- * Base class for all dashboards with common features
- */
+// base dashboard class
 public abstract class BaseDashboard extends JFrame {
     protected final Session session;
     protected JPanel maintenanceBanner;
@@ -117,9 +115,18 @@ public abstract class BaseDashboard extends JFrame {
     private void initMenuBar() {
         menuBar = new JMenuBar();
         
-        // File menu
+        // file menu
         JMenu fileMenu = new JMenu("File");
+        
+        JMenuItem changePasswordItem = new JMenuItem("Change Password");
+        changePasswordItem.setMnemonic('P');
+        changePasswordItem.addActionListener(e -> showChangePasswordDialog());
+        fileMenu.add(changePasswordItem);
+        
+        fileMenu.addSeparator();
+        
         JMenuItem logoutItem = new JMenuItem("Logout");
+        logoutItem.setMnemonic('L');
         logoutItem.addActionListener(e -> {
             session.logout();
             dispose();
@@ -129,6 +136,126 @@ public abstract class BaseDashboard extends JFrame {
         menuBar.add(fileMenu);
 
         setJMenuBar(menuBar);
+    }
+
+    private void showChangePasswordDialog() {
+        JDialog dialog = new JDialog(this, "Change Password", true);
+        dialog.setSize(450, 280);
+        dialog.setLocationRelativeTo(this);
+        dialog.setLayout(new BorderLayout());
+        dialog.getContentPane().setBackground(Ui.Colors.BACKGROUND);
+
+        JPanel card = Ui.createContentCard();
+        card.setLayout(new BorderLayout(12, 12));
+
+        JLabel heading = new JLabel("Change Password");
+        heading.setFont(Ui.Metrics.FONT_HEADING);
+        heading.setForeground(Ui.Colors.TEXT_HEADING);
+        
+        JLabel subtitle = new JLabel("Enter your current password and choose a new one.");
+        subtitle.setForeground(Ui.Colors.TEXT_MUTED);
+        subtitle.setFont(Ui.Metrics.FONT_BASE);
+
+        JPanel header = new JPanel();
+        header.setOpaque(false);
+        header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
+        header.add(heading);
+        header.add(Box.createVerticalStrut(4));
+        header.add(subtitle);
+
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setOpaque(false);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(8, 8, 8, 8);
+        gbc.anchor = GridBagConstraints.WEST;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+
+        JPasswordField currentPasswordField = new JPasswordField();
+        JPasswordField newPasswordField = new JPasswordField();
+        JPasswordField confirmPasswordField = new JPasswordField();
+        
+        Ui.styleTextField(currentPasswordField);
+        Ui.styleTextField(newPasswordField);
+        Ui.styleTextField(confirmPasswordField);
+        
+        currentPasswordField.setPreferredSize(new Dimension(300, 38));
+        newPasswordField.setPreferredSize(new Dimension(300, 38));
+        confirmPasswordField.setPreferredSize(new Dimension(300, 38));
+
+        addFormRow(form, gbc, 0, "Current Password", currentPasswordField);
+        addFormRow(form, gbc, 1, "New Password", newPasswordField);
+        addFormRow(form, gbc, 2, "Confirm New Password", confirmPasswordField);
+
+        JButton cancelBtn = new JButton("Cancel");
+        Ui.styleSecondaryButton(cancelBtn);
+        cancelBtn.addActionListener(e -> dialog.dispose());
+
+        JButton changeBtn = new JButton("Change Password");
+        Ui.stylePrimaryButton(changeBtn);
+        changeBtn.addActionListener(e -> {
+            String currentPassword = new String(currentPasswordField.getPassword());
+            String newPassword = new String(newPasswordField.getPassword());
+            String confirmPassword = new String(confirmPasswordField.getPassword());
+
+            if (currentPassword.isEmpty() || newPassword.isEmpty() || confirmPassword.isEmpty()) {
+                JOptionPane.showMessageDialog(dialog, 
+                    "All fields are required.", 
+                    "Validation", 
+                    JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
+            if (!newPassword.equals(confirmPassword)) {
+                JOptionPane.showMessageDialog(dialog, 
+                    "New password and confirmation do not match.", 
+                    "Validation", 
+                    JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
+            var result = edu.univ.erp.service.CommonService.changePassword(currentPassword, newPassword);
+            if (result.isSuccess()) {
+                JOptionPane.showMessageDialog(dialog, 
+                    result.getMessage(), 
+                    "Success", 
+                    JOptionPane.INFORMATION_MESSAGE);
+                dialog.dispose();
+            } else {
+                JOptionPane.showMessageDialog(dialog, 
+                    result.getMessage(), 
+                    "Error", 
+                    JOptionPane.ERROR_MESSAGE);
+            }
+        });
+
+        JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
+        footer.setOpaque(false);
+        footer.add(cancelBtn);
+        footer.add(changeBtn);
+
+        card.add(header, BorderLayout.NORTH);
+        card.add(form, BorderLayout.CENTER);
+        card.add(footer, BorderLayout.SOUTH);
+
+        dialog.add(card, BorderLayout.CENTER);
+        dialog.pack();
+        dialog.setLocationRelativeTo(this);
+        dialog.setVisible(true);
+    }
+
+    private void addFormRow(JPanel panel, GridBagConstraints gbc, int row, String labelText, JComponent field) {
+        gbc.gridx = 0;
+        gbc.gridy = row;
+        gbc.weightx = 0;
+        JLabel label = new JLabel(labelText);
+        label.setForeground(Ui.Colors.TEXT_HEADING);
+        label.setFont(Ui.Metrics.FONT_BASE);
+        panel.add(label, gbc);
+
+        gbc.gridx = 1;
+        gbc.weightx = 1.0;
+        panel.add(field, gbc);
     }
 
     protected void updateMaintenanceBanner() {
@@ -155,14 +282,18 @@ public abstract class BaseDashboard extends JFrame {
     protected abstract void initComponents();
 
     protected void layoutMaintenanceBanner(JPanel contentPanel) {
-        // Remove all existing components first
+        // clear existing components
         getContentPane().removeAll();
         setLayout(new BorderLayout());
         getContentPane().setBackground(Ui.Colors.BACKGROUND);
 
-        JPanel header = Ui.createHeader(buildHeaderTitle(), session.getUsername());
+        String dashboardTitle = getTitle();
+        String avatarText = dashboardTitle != null && !dashboardTitle.isBlank() 
+            ? dashboardTitle.substring(0, 1) 
+            : "U";
+        JPanel header = Ui.createHeader(buildHeaderTitle(), avatarText);
         header.setAlignmentX(Component.LEFT_ALIGNMENT);
-        header.setMaximumSize(new Dimension(Integer.MAX_VALUE, header.getPreferredSize().height));
+        header.setMaximumSize(new Dimension(Integer.MAX_VALUE, 60));
 
         JPanel leading = Ui.headerSection(header, "ui.leading");
         if (leading != null && leading.getComponentCount() > 1) {
@@ -171,11 +302,6 @@ public abstract class BaseDashboard extends JFrame {
 
         JPanel trailing = Ui.headerSection(header, "ui.trailing");
         if (trailing != null) {
-            JLabel userLabel = new JLabel(session.getUsername());
-            userLabel.setFont(Ui.Metrics.FONT_BASE);
-            userLabel.setForeground(Ui.Colors.TEXT_MUTED.darker());
-            trailing.add(userLabel);
-            
             JButton logoutButton = new JButton("Logout");
             Ui.styleDangerButton(logoutButton);
             logoutButton.setMnemonic('L');
@@ -187,7 +313,7 @@ public abstract class BaseDashboard extends JFrame {
             });
             trailing.add(logoutButton);
         } else {
-            // Fallback if trailing section doesn't exist
+            // fallback
             JButton logoutButton = new JButton("Logout");
             Ui.styleDangerButton(logoutButton);
             logoutButton.setMnemonic('L');
@@ -219,7 +345,7 @@ public abstract class BaseDashboard extends JFrame {
 
         add(centerWrapper, BorderLayout.CENTER);
 
-        // Revalidate and repaint
+        // refresh
         revalidate();
         repaint();
     }
@@ -235,7 +361,7 @@ public abstract class BaseDashboard extends JFrame {
         if (name == null || name.isBlank()) {
             return getTitle();
         }
-        return getTitle() + " – " + name;
+        return getTitle() + " - " + name;
     }
 
     private void updateMaintenanceButtons(boolean maintenanceActive) {

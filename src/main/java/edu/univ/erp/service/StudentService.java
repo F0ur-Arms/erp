@@ -12,9 +12,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/**
- * Service layer for Student operations
- */
+// student service
 public class StudentService {
     private static final Logger logger = LoggerFactory.getLogger(StudentService.class);
 

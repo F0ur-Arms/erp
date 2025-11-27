@@ -105,7 +105,7 @@ public class StudentDashboard extends BaseDashboard {
         header.add(heading, BorderLayout.WEST);
         header.add(searchField, BorderLayout.CENTER);
 
-        JButton registerBtn = new JButton("Register for Section");
+        JButton registerBtn = new JButton("Register");
         Ui.stylePrimaryButton(registerBtn);
         registerBtn.setMnemonic('R');
         registerBtn.setToolTipText("Enroll in the selected section (Alt+R)");
@@ -194,8 +194,8 @@ public class StudentDashboard extends BaseDashboard {
         header.add(heading, BorderLayout.WEST);
         header.add(searchField, BorderLayout.CENTER);
 
-        JButton dropBtn = new JButton("Drop Section");
-        Ui.styleSecondaryButton(dropBtn);
+        JButton dropBtn = new JButton("Drop");
+        Ui.styleDangerButton(dropBtn);
         dropBtn.setMnemonic('D');
         dropBtn.setToolTipText("Drop the selected section (Alt+D)");
         dropBtn.addActionListener(e -> dropSelectedSection());
@@ -278,13 +278,13 @@ public class StudentDashboard extends BaseDashboard {
         filters.add(searchField);
         header.add(filters, BorderLayout.CENTER);
 
-        JButton exportCsvBtn = new JButton("Export Transcript (CSV)");
+        JButton exportCsvBtn = new JButton("Export CSV");
         Ui.styleSecondaryButton(exportCsvBtn);
         exportCsvBtn.setMnemonic('C');
         exportCsvBtn.setToolTipText("Save transcript as CSV (Alt+C)");
         exportCsvBtn.addActionListener(e -> exportTranscriptCsv());
 
-        JButton exportPdfBtn = new JButton("Export Transcript (PDF)");
+        JButton exportPdfBtn = new JButton("Export PDF");
         Ui.styleSecondaryButton(exportPdfBtn);
         exportPdfBtn.setMnemonic('P');
         exportPdfBtn.setToolTipText("Save transcript as PDF (Alt+P)");
@@ -326,8 +326,9 @@ public class StudentDashboard extends BaseDashboard {
     }
 
     private JPanel actionBar() {
-        JPanel panel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel panel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
         panel.setOpaque(false);
+        panel.setBorder(BorderFactory.createEmptyBorder(16, 0, 0, 0));
         return panel;
     }
 
