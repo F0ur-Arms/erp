@@ -1,144 +1,122 @@
-# How to Run
+-##  How to Get the ERP System Running\!
 
-## Prerequisites
+This guide will walk you through setting up and running the University ERP system. It's a quick process, focusing on getting your dual-database environment ready and compiling the Java application.
 
-Make sure you have Java 11 or higher, Maven, and MySQL installed. You can check by running:
-- `java -version`
-- `mvn -version`
-- `mysql --version`
+-----
 
-## Setup
+## 1\. Before You Start (The Prerequisites) 🛠️
 
-### Database Setup
+Let's make sure your local environment is ready. You'll need:
 
-First, you need to create the databases. You can do this in MySQL Workbench or from the command line.
+  * **Java 11 or higher** (We recommend Java 21).
+  * **Maven** (To build the project).
+  * **MySQL 8.0+** (Our database).
 
-If using MySQL Workbench, open it and run:
-```sql
-SOURCE database/create_auth_db.sql;
-SOURCE database/create_erp_db.sql;
-SOURCE database/seed_with_passwords.sql;
-```
+You can quickly check if you have everything by running these commands in your terminal:
 
-Or from command line:
+  * `java -version`
+  * `mvn -version`
+  * `mysql --version`
+
+-----
+
+## 2\. Setup: Database & Configuration
+
+### A. Database Setup (Creating the Tables)
+
+The system uses two separate databases (`univ_auth` for security and `univ_erp` for academic data).
+
+You can easily set them up from your project's root directory:
+
 ```bash
+# Run the three setup scripts sequentially:
 mysql -u root -p < database/create_auth_db.sql
 mysql -u root -p < database/create_erp_db.sql
 mysql -u root -p < database/seed_with_passwords.sql
 ```
 
-### Database Configuration
+> 💡 *If you prefer a graphical tool, you can run these `SOURCE` commands inside **MySQL Workbench**.*
 
-Edit the file `src/main/resources/db.properties` and put in your MySQL username and password:
+### B. Configuration (Telling the App Your Password)
+
+You need to tell the Java application how to connect to your local MySQL instance.
+
+1.  Open the file: `src/main/resources/db.properties`
+2.  Update the **`auth.db.password`** and **`erp.db.password`** fields with your own MySQL root password.
+
+<!-- end list -->
 
 ```properties
-auth.db.url=jdbc:mysql://localhost:3306/univ_auth?useSSL=false&serverTimezone=UTC
+# Snippet from db.properties
 auth.db.user=root
-auth.db.password=YOUR_MYSQL_PASSWORD
+auth.db.password=YOUR_MYSQL_PASSWORD_HERE
 
-erp.db.url=jdbc:mysql://localhost:3306/univ_erp?useSSL=false&serverTimezone=UTC
 erp.db.user=root
-erp.db.password=YOUR_MYSQL_PASSWORD
+erp.db.password=YOUR_MYSQL_PASSWORD_HERE
 ```
 
-### Build the Project
+-----
 
-Navigate to the project folder and run:
+## 3\. Build & Run the Application
+
+### A. Build the Project
+
+Navigate to the main project folder in your terminal and run the Maven build command:
+
 ```bash
 mvn clean compile
 ```
 
-If dependencies aren't downloaded yet, use:
+> **Tip:** If this is your first time or you run into dependency issues, run **`mvn clean install`** instead to force all libraries to download.
+
+### B. Run the Application
+
+The simplest way to run the application is through Maven:
+
 ```bash
-mvn clean install
+# This uses the main class configured in pom.xml
+mvn exec:java
 ```
 
-### Fix Passwords (If Needed)
+> **Using an IDE?** If you're in **IntelliJ** or **Eclipse**, just open the project and hit the **"Run"** button on `Main.java`. The IDE handles the dependency path automatically—it's the easiest method\!
 
-If login doesn't work, you might need to regenerate password hashes. Run:
-```bash
-mvn exec:java -Dexec.mainClass="edu.univ.erp.Main" -Dexec.args="genhash"
-```
+### C. Troubleshooting Login (If You Get Stuck)
 
-This will print a hash. Copy it and run in MySQL:
-```sql
-USE univ_auth;
-UPDATE users_auth SET password_hash = '<generated_hash>' WHERE username IN ('admin1', 'inst1', 'inst2', 'inst3', 'stu1', 'stu2', 'stu3', 'stu4');
-```
+If you've followed the steps but the default login credentials don't work, the password hashes might be the problem. You can easily fix it:
 
-### Run the Application
+1.  **Generate a new hash:**
+    ```bash
+    mvn exec:java -Dexec.args="genhash"
+    # This will print a new BCrypt hash to your console.
+    ```
+2.  **Update the database:** Copy the hash and manually update the records in MySQL. This resets the passwords for all default users:
+    ```sql
+    USE univ_auth;
+    UPDATE users_auth SET password_hash = '<generated_hash>' WHERE username IN ('admin1', 'inst1', 'stu1', 'stu2');
+    ```
 
-The easiest way is using Maven:
-```bash
-mvn exec:java -Dexec.mainClass="edu.univ.erp.Main"
-```
+-----
 
-Or you can build a JAR and run it:
-```bash
-mvn clean package
-java -cp "target/classes;target/dependency/*" edu.univ.erp.Main
-```
+## 4\. Verify Everything Works\!
 
-If you're using an IDE like IntelliJ or Eclipse, just open the project and run Main.java. The IDE will handle dependencies automatically.
+### Default Login Credentials
 
-## Login Credentials
+All default accounts below use the password **"password"**.
 
-Default accounts (password is "password" for all):
-- admin1 / password (Admin)
-- inst1 / password (Instructor)
-- stu1 / password (Student)
-- stu2 / password (Student)
+| Username | Role |
+| :--- | :--- |
+| **admin1** | Admin |
+| **inst1** | Instructor |
+| **stu1** | Student |
+| **stu2** | Student |
 
-## Verify Everything Works
+### Quick Smoke Test
 
-Check that databases were created:
-```sql
-SHOW DATABASES;
-USE univ_auth;
-SELECT * FROM users_auth;
-USE univ_erp;
-SELECT * FROM students;
-SELECT * FROM courses;
-```
+1.  **Login** as **`stu1`**.
+2.  Go to **Course Catalog** and try to register for a course.
+3.  **Logout** and **Login** as **`admin1`**.
+4.  Go to the **Maintenance** tab and toggle the mode **ON**.
+5.  **Logout** and **Login** as **`stu1`** again.
+6.  Try registering—it should now be blocked with the **Maintenance Mode** error message\!
 
-Quick test:
-1. Login as stu1
-2. Go to Course Catalog
-3. Try registering for a course
-4. Check My Registrations to see if it appears
-5. Logout and login as admin1
-6. Go to Maintenance tab and toggle maintenance mode ON
-7. Logout and login as stu1 again
-8. Try to register - it should be blocked with a message
-
-## Troubleshooting
-
-Maven not found
-- Install Maven or use an IDE that has it built-in
-- On Windows, you can use Chocolatey: `choco install maven`
-
-Can't connect to database
-- Make sure MySQL is running
-- Check your username and password in db.properties
-
-Tables don't exist
-- Run the database creation scripts again
-
-Can't login
-- Re-run the seed script to reset passwords
-- Or generate new password hashes using the genhash command
-
-Dependencies not found
-- Run `mvn clean install` to download everything
-- In IDE, reload the Maven project
-
-## What to Try Next
-
-Once everything is working:
-- Test all three user roles
-- Try the maintenance mode toggle
-- Test registration and dropping courses
-- Export a transcript
-- Try entering grades as an instructor
-
-For more details, check the README.md file.
+You're all set\! Now you can fully explore the system's functionality. Check the `README.md` for more details on features.

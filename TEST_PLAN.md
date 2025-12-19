@@ -1,257 +1,90 @@
-# Test Plan
+## University ERP Project: Test Plan & Strategy
 
-## Test Environment
+This document outlines my complete testing approach for the new ERP system. I'm focusing on making sure every piece of core functionality is robust, secure, and user-friendly before we go live.
 
-Prerequisites: Java 21+, MySQL 8.0+, Maven 3.6+
+### ** My Environment Setup**
 
-Test accounts:
-- admin1 / password (Admin)
-- inst1 / password (Instructor)
-- stu1 / password (Student)
-- stu2 / password (Student)
+Before starting, I'll make sure the environment is ready.
 
-Setup databases:
-```bash
-mysql -u root -p < database/create_auth_db.sql
-mysql -u root -p < database/create_erp_db.sql
-mysql -u root -p < database/seed_with_passwords.sql
-```
+  * **Prerequisites:** I'll confirm I have **Java 21+**, **MySQL 8.0+**, and **Maven 3.6+** installed and running smoothly.
+  * **Test Accounts:** I'll be relying on the following specific roles for testing access and permissions:
+      * **Admin:** `admin1 / password`
+      * **Instructor:** `inst1 / password`
+      * **Students:** `stu1 / password` and `stu2 / password` (Crucial for isolation tests\!)
+  * **Database Setup:** The first step is running the necessary scripts to set up the dual database system—one for authentication and one for ERP data—and populate it with initial data and hashed passwords.
 
-## Test Cases
+> ```bash
+> mysql -u root -p < database/create_auth_db.sql
+> mysql -u root -p < database/create_erp_db.sql
+> mysql -u root -p < database/seed_with_passwords.sql
+> ```
 
-### Login and Roles
+-----
 
-L1: Wrong password rejection
-- Steps: Login with stu1 / wrongpassword
-- Expected: Error message, stays on login screen
-- Status: Pass / Fail
+### **Test Case Execution Roadmap**
 
-L2: Student login
-- Steps: Login with stu1 / password
-- Expected: Student dashboard opens with all tabs
-- Status: Pass / Fail
+I've broken the tests down into seven major categories, covering 42 specific scenarios. The goal for every single one is a **PASS** status.
 
-L3: Instructor login
-- Steps: Login with inst1 / password
-- Expected: Instructor dashboard opens with all tabs
-- Status: Pass / Fail
+## 1\. Login & Role Authentication (L1 - L4)
 
-L4: Admin login
-- Steps: Login with admin1 / password
-- Expected: Admin dashboard opens with all tabs
-- Status: Pass / Fail
+This is the foundation—ensuring only authorized users get in and that they land in the right place.
 
-### Student Features
+  * **L1 (Negative Test):** I'll check that using a wrong password gets a clean, professional error and keeps me on the login screen.
+  * **L2 - L4 (Positive Tests):** I'll confirm that **Student**, **Instructor**, and **Admin** users are all successfully authenticated and immediately directed to their correct dashboards with all the expected navigation tabs available.
 
-S1: View course catalog
-- Steps: Login as stu1, go to Catalog tab
-- Expected: Table shows all course info, sortable
-- Status: Pass / Fail
+-----
 
-S2: Register for section
-- Steps: Select section with seats, click Register
-- Expected: Success, appears in My Registrations and Timetable
-- Status: Pass / Fail
+## 2\. Student Features (S1 - S10)
 
-S3: Duplicate registration prevention
-- Steps: Try to register for already enrolled section
-- Expected: Error message, no duplicate created
-- Status: Pass / Fail
+This is the largest block, covering the core student experience from registration to grades.
 
-S4: Full section registration
-- Steps: Try to register for full section
-- Expected: Error "Section is full"
-- Status: Pass / Fail
+  * **Registration Flow:** I'll verify the **Course Catalog (S1)** loads correctly and that registration works (**S2**). I'll then hit the guardrails: preventing **Duplicate Registration (S3)** and blocking enrollment in a **Full Section (S4)**.
+  * **Enrollment Management:** I need to make sure students can **Drop sections (S5)** before the deadline, and that the system correctly **Blocks drops after the deadline (S6)** with a proper error message.
+  * **Data Views & Exports:** I'll confirm the **Timetable (S7)** and **Grades (S8)** tabs show accurate data, making sure a student can *only* see their own information (**E2** is key here). Finally, I'll test the **Export CSV (S9)** and **Export PDF (S10)** functions to ensure the transcripts are correctly formatted and saved.
 
-S5: Drop section before deadline
-- Steps: Go to My Registrations, select section, click Drop
-- Expected: Success, section removed
-- Status: Pass / Fail
+-----
 
-S6: Drop section after deadline
-- Steps: Set date after deadline, try to drop
-- Expected: Error "Drop deadline has passed"
-- Status: Pass / Fail
+## 3\. Instructor Features (I1 - I6)
 
-S7: View timetable
-- Steps: Register for sections, go to Timetable tab
-- Expected: All enrolled sections shown with schedule
-- Status: Pass / Fail
+The focus here is on accurate grade management and strict access control.
 
-S8: View grades
-- Steps: Go to Grades tab
-- Expected: Shows all grades, only student's own data
-- Status: Pass / Fail
+  * **Gradebook:** **I2** ensures I can successfully **Enter Scores** and save them. **I3** is critical: verifying the **Final Grade calculation** uses the correct weighting formula. I'll also check the negative case, **I4**, to make sure it throws an error if scores are missing when I try to compute the final grade.
+  * **Access Control:** I'll verify **I1** that the instructor only sees *their* assigned sections. I'll then specifically attempt **I5**: trying to access another instructor's section to ensure I get the "Not your section" access error.
+  * **Statistics:** Finally, I'll confirm **I6** that class statistics are calculated and displayed correctly for the assigned section.
 
-S9: Export CSV
-- Steps: Go to Grades, click Export CSV
-- Expected: CSV file saved with correct data
-- Status: Pass / Fail
+-----
 
-S10: Export PDF
-- Steps: Go to Grades, click Export PDF
-- Expected: PDF file saved with formatted transcript
-- Status: Pass / Fail
+## 4\. Admin Features (A1 - A8)
 
-### Instructor Features
+Testing the system's management and maintenance capabilities.
 
-I1: View my sections
-- Steps: Login as inst1, go to My Sections
-- Expected: Only inst1's sections shown
-- Status: Pass / Fail
+  * **User & Course Management:** I'll run through creating a **Student User (A1)**, a **Course (A2)**, and a **Section (A3)**, making sure the changes propagate correctly (e.g., the section is visible to students and instructors). I'll also ensure I can correctly **Assign an Instructor (A4)** to a new section.
+  * **Maintenance Mode:** This is a crucial workflow. I'll **Enable Maintenance Mode (A5)**, confirming the system-wide banner appears. Then, I'll verify that it correctly **Blocks Student Writes (A6)** (like registration) and **Blocks Instructor Writes (A7)** (like grade entry). Finally, I'll confirm **Disabling Maintenance Mode (A8)** restores normal operation instantly.
 
-I2: Enter scores
-- Steps: Go to Gradebook, select section, enter score, save
-- Expected: Score saved and displayed
-- Status: Pass / Fail
+-----
 
-I3: Compute final grade
-- Steps: Enter all component scores, click Compute Final Grade
-- Expected: Final grade calculated correctly using weights
-- Status: Pass / Fail
+## 5\. Password & Security (P1 - P5)
 
-I4: Missing components error
-- Steps: Enter only 2 components, try to compute
-- Expected: Error about missing scores
-- Status: Pass / Fail
+This section ensures we adhere to security best practices.
 
-I5: Access control
-- Steps: Try to access other instructor's section
-- Expected: Error "Not your section"
-- Status: Pass / Fail
+  * **Database Structure:** I'll query the databases to confirm **P1** that passwords are stored as **BCrypt hashes** (starting with `$2a$` or `$2b$`) in the Auth DB. Critically, **P2** confirms the ERP DB contains **no password-related columns**.
+  * **Auth Flow:** **P3** verifies that login is correctly using the Auth DB for credentials before fetching the user profile from the ERP DB.
+  * **Password Management:** I'll test the user-facing **Change Password (P4)** functionality and ensure **P5** that a user cannot bypass the process by entering an incorrect current password.
 
-I6: View statistics
-- Steps: Go to Statistics tab, select section
-- Expected: Statistics shown correctly
-- Status: Pass / Fail
+-----
 
-### Admin Features
+## 6\. Edge Cases & Negative Tests (E1 - E5)
 
-A1: Create student user
-- Steps: Go to Users tab, click Add User, fill form, create
-- Expected: User created, can login, profile in ERP DB
-- Status: Pass / Fail
+Intentionally trying to break the system to ensure robust error handling and validation.
 
-A2: Create course
-- Steps: Go to Courses tab, click Add Course, fill form, create
-- Expected: Course created, appears in table
-- Status: Pass / Fail
+  * **Input Validation:** **E1** and **E5** check for things like preventing **Negative Capacity** and rejecting out-of-range **Scores (0-100)**.
+  * **Access/Data Isolation:** This is vital. I'll check **E2** that **Student Data Isolation** is enforced (stu1 can't see stu2's schedule). I'll also re-verify **E3** and **E4** to make sure **Instructor Access Control** and **Duplicate Enrollment Prevention** are enforced at the database level, not just in the UI.
 
-A3: Create section
-- Steps: Go to Sections tab, click Add Section, fill form, create
-- Expected: Section created, visible to instructor and students
-- Status: Pass / Fail
+-----
 
-A4: Assign instructor
-- Steps: Select section, click Assign Instructor, select inst1
-- Expected: Instructor assigned, appears in inst1's sections
-- Status: Pass / Fail
+## 7\. UI/UX and Performance (U1 - U3, Perf1 - Perf2)
 
-A5: Enable maintenance mode
-- Steps: Go to Maintenance tab, toggle ON, save
-- Expected: Banner appears on all dashboards
-- Status: Pass / Fail
+Focusing on the user experience and overall system speed.
 
-A6: Maintenance blocks student writes
-- Steps: With maintenance ON, login as stu1, try to register
-- Expected: Error message, operation blocked
-- Status: Pass / Fail
-
-A7: Maintenance blocks instructor writes
-- Steps: With maintenance ON, login as inst1, try to enter scores
-- Expected: Error message, operation blocked
-- Status: Pass / Fail
-
-A8: Disable maintenance mode
-- Steps: Login as admin1, go to Maintenance, toggle OFF
-- Expected: Banner disappears, normal operation resumes
-- Status: Pass / Fail
-
-### Password and Authentication
-
-P1: Password hash storage
-- Steps: Query database for password_hash
-- Expected: Hash is BCrypt format, not plaintext
-- Status: Pass / Fail
-
-P2: No passwords in ERP DB
-- Steps: Check all tables in univ_erp
-- Expected: No password columns exist
-- Status: Pass / Fail
-
-P3: Login uses Auth DB
-- Steps: Create user in Auth DB, try to login
-- Expected: Login works, profile loads from ERP DB
-- Status: Pass / Fail
-
-P4: Change password
-- Steps: Login, go to File menu, Change Password, enter passwords
-- Expected: Password changed, can login with new password
-- Status: Pass / Fail
-
-P5: Wrong current password
-- Steps: Try to change password with wrong current password
-- Expected: Error "Current password is incorrect"
-- Status: Pass / Fail
-
-### Edge Cases
-
-E1: Negative capacity validation
-- Steps: Try to create section with capacity = -10
-- Expected: Error "Capacity must be positive"
-- Status: Pass / Fail
-
-E2: Student data isolation
-- Steps: Login as stu1, view data, logout, login as stu2
-- Expected: Each student only sees own data
-- Status: Pass / Fail
-
-E3: Instructor access control
-- Steps: Login as inst1, try to access other instructor's section
-- Expected: Error "Not your section"
-- Status: Pass / Fail
-
-E4: Duplicate enrollment prevention
-- Steps: Register for section, try to register again
-- Expected: Error, no duplicate created
-- Status: Pass / Fail
-
-E5: Score validation
-- Steps: Try to enter score = 150
-- Expected: Error "Score must be between 0 and 100"
-- Status: Pass / Fail
-
-### UI/UX Tests
-
-U1: Clear error messages
-- Steps: Perform invalid operations
-- Expected: Error messages are clear and helpful
-- Status: Pass / Fail
-
-U2: Table sorting
-- Steps: Click column headers in tables
-- Expected: Tables sort correctly
-- Status: Pass / Fail
-
-U3: Maintenance banner visibility
-- Steps: Enable maintenance mode, login as student
-- Expected: Banner clearly visible at top
-- Status: Pass / Fail
-
-### Performance Tests
-
-Perf1: Catalog load time
-- Steps: Seed database with many courses, login, go to Catalog
-- Expected: Loads within 3 seconds, no freezing
-- Status: Pass / Fail
-
-Perf2: Application startup
-- Steps: Launch application
-- Expected: Login window appears within 2 seconds
-- Status: Pass / Fail
-
-## Notes
-
-Run tests in order. Document any failures. Take screenshots if needed. After code changes, re-run critical tests: L1-L4, S2-S4, I2-I3, A5-A8, P1-P3.
-
-Record results in TEST_SUMMARY.md with total tests, passed/failed counts, and any issues found.
+  * **User Experience:** I'll check that all **Error Messages (U1)** are clear, actionable, and not just cryptic codes. I'll also confirm that **Table Sorting (U2)** works across all major data grids (Catalog, My Sections, etc.).
+  * **Performance:** I'll test the real-world feel: making sure the heavily-loaded **Catalog loads within 3 seconds (Perf1)** and that the **Application Startup (Perf2)** is fast, with the login window appearing in under 2 seconds.

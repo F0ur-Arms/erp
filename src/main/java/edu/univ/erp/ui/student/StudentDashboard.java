@@ -414,7 +414,11 @@ public class StudentDashboard extends BaseDashboard {
         Map<String, List<ErpDAO.EnrollmentInfo>> grouped = new java.util.HashMap<>();
         List<ErpDAO.EnrollmentInfo> enrollments = StudentService.getMyEnrollments(currentSemester, currentYear);
         
+        // filter out dropped enrollments from timetable
         for (ErpDAO.EnrollmentInfo info : enrollments) {
+            if ("DROPPED".equals(info.getStatus())) {
+                continue;
+            }
             List<String> days = extractAllDays(info);
             for (String day : days) {
                 grouped.computeIfAbsent(day, k -> new ArrayList<>()).add(info);

@@ -331,5 +331,40 @@ public class AdminService {
             return ServiceResult.error("Database error: " + e.getMessage());
         }
     }
+
+    public static ServiceResult setDropDeadline(String deadline) {
+        Session session = Session.getInstance();
+        if (!session.isAdmin()) {
+            return ServiceResult.error("Only admins can set drop deadline");
+        }
+
+        if (deadline == null || deadline.trim().isEmpty()) {
+            return ServiceResult.error("Deadline cannot be empty");
+        }
+
+        // validate date format (YYYY-MM-DD)
+        try {
+            java.time.LocalDate.parse(deadline);
+        } catch (Exception e) {
+            return ServiceResult.error("Invalid date format. Use YYYY-MM-DD (e.g., 2025-12-15)");
+        }
+
+        try {
+            ErpDAO.setDropDeadline(deadline);
+            return ServiceResult.success("Drop deadline updated to " + deadline);
+        } catch (SQLException e) {
+            logger.error("Error setting drop deadline", e);
+            return ServiceResult.error("Database error: " + e.getMessage());
+        }
+    }
+
+    public static String getDropDeadline() {
+        try {
+            return ErpDAO.getDropDeadline();
+        } catch (SQLException e) {
+            logger.error("Error getting drop deadline", e);
+            return null;
+        }
+    }
 }
 

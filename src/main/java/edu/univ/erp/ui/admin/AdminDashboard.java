@@ -2,8 +2,6 @@ package edu.univ.erp.ui.admin;
 
 import edu.univ.erp.data.ErpDAO;
 import edu.univ.erp.domain.Course;
-import edu.univ.erp.domain.Instructor;
-import edu.univ.erp.domain.Student;
 import edu.univ.erp.domain.UserRole;
 import edu.univ.erp.service.AdminService;
 import edu.univ.erp.ui.BaseDashboard;
@@ -46,6 +44,7 @@ public class AdminDashboard extends BaseDashboard {
     private JComboBox<SemesterOption> semesterCombo;
     private JSpinner yearSpinner;
     private JCheckBox maintenanceCheckbox;
+    private JTextField dropDeadlineField;
 
     private String currentSemester = defaultSemesterOption().value();
     private int currentYear = initialAcademicYear();
@@ -297,8 +296,8 @@ public class AdminDashboard extends BaseDashboard {
         JPanel inner = new JPanel(new BorderLayout(12, 12));
         inner.setOpaque(false);
 
-        JLabel heading = createHeadingLabel("Maintenance mode");
-        JLabel subtitle = new JLabel("When enabled, students and instructors can view data but cannot make changes.");
+        JLabel heading = createHeadingLabel("System Settings");
+        JLabel subtitle = new JLabel("Manage system-wide settings and maintenance mode.");
         subtitle.setForeground(Ui.Colors.TEXT_MUTED);
         subtitle.setFont(Ui.Metrics.FONT_BASE);
 
@@ -310,6 +309,14 @@ public class AdminDashboard extends BaseDashboard {
         header.add(subtitle);
         inner.add(header, BorderLayout.NORTH);
 
+        // maintenance mode section
+        JPanel maintenancePanel = new JPanel(new BorderLayout(12, 12));
+        maintenancePanel.setOpaque(false);
+        maintenancePanel.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createTitledBorder("Maintenance Mode"),
+            BorderFactory.createEmptyBorder(12, 12, 12, 12)
+        ));
+
         maintenanceCheckbox = new JCheckBox("Enable maintenance mode (students & instructors become read-only)");
         maintenanceCheckbox.setOpaque(false);
         maintenanceCheckbox.setFont(Ui.Metrics.FONT_BASE);
@@ -317,21 +324,72 @@ public class AdminDashboard extends BaseDashboard {
         maintenanceCheckbox.setMnemonic('M');
         maintenanceCheckbox.setToolTipText("Toggle read-only mode for non-admin users");
         maintenanceCheckbox.addActionListener(e -> toggleMaintenanceMode());
+        maintenancePanel.add(maintenanceCheckbox, BorderLayout.CENTER);
 
-        JPanel center = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 24));
+        // drop deadline section
+        JPanel deadlinePanel = new JPanel(new BorderLayout(12, 12));
+        deadlinePanel.setOpaque(false);
+        deadlinePanel.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createTitledBorder("Course Drop Deadline"),
+            BorderFactory.createEmptyBorder(12, 12, 12, 12)
+        ));
+
+        JPanel deadlineForm = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 8));
+        deadlineForm.setOpaque(false);
+
+        JLabel deadlineLabel = new JLabel("Deadline (YYYY-MM-DD):");
+        deadlineLabel.setFont(Ui.Metrics.FONT_BASE);
+        deadlineForm.add(deadlineLabel);
+
+        dropDeadlineField = new JTextField(12);
+        Ui.styleTextField(dropDeadlineField);
+        dropDeadlineField.setToolTipText("Enter deadline date in YYYY-MM-DD format (e.g., 2025-12-15)");
+        deadlineForm.add(dropDeadlineField);
+
+        JButton setDeadlineBtn = new JButton("Set Deadline");
+        Ui.stylePrimaryButton(setDeadlineBtn);
+        setDeadlineBtn.setMnemonic('S');
+        setDeadlineBtn.addActionListener(e -> setDropDeadline());
+        deadlineForm.add(setDeadlineBtn);
+
+        JButton refreshDeadlineBtn = new JButton("Refresh");
+        Ui.styleSecondaryButton(refreshDeadlineBtn);
+        refreshDeadlineBtn.setMnemonic('F');
+        refreshDeadlineBtn.addActionListener(e -> updateDropDeadlineField());
+        deadlineForm.add(refreshDeadlineBtn);
+
+        deadlinePanel.add(deadlineForm, BorderLayout.CENTER);
+
+        JLabel deadlineHelp = new JLabel("Students cannot drop courses after this date.");
+        deadlineHelp.setForeground(Ui.Colors.TEXT_MUTED);
+        deadlineHelp.setFont(Ui.Metrics.FONT_BASE);
+        deadlinePanel.add(deadlineHelp, BorderLayout.SOUTH);
+
+        // combine sections
+        JPanel center = new JPanel();
         center.setOpaque(false);
-        center.add(maintenanceCheckbox);
+        center.setLayout(new BoxLayout(center, BoxLayout.Y_AXIS));
+        center.add(maintenancePanel);
+        center.add(Box.createVerticalStrut(16));
+        center.add(deadlinePanel);
         inner.add(center, BorderLayout.CENTER);
 
-        JButton refreshBtn = new JButton("Refresh State");
+        JButton refreshBtn = new JButton("Refresh All");
         Ui.styleSecondaryButton(refreshBtn);
         refreshBtn.setMnemonic('R');
-        refreshBtn.setToolTipText("Reload maintenance flag from database (Alt+R)");
-        refreshBtn.addActionListener(e -> updateMaintenanceCheckbox());
+        refreshBtn.setToolTipText("Reload all settings from database (Alt+R)");
+        refreshBtn.addActionListener(e -> {
+            updateMaintenanceCheckbox();
+            updateDropDeadlineField();
+        });
 
         JPanel actions = createActionBar();
         actions.add(refreshBtn);
         inner.add(actions, BorderLayout.SOUTH);
+
+        // load initial values
+        updateMaintenanceCheckbox();
+        updateDropDeadlineField();
 
         return wrapInCard(inner);
     }
@@ -1325,6 +1383,31 @@ public class AdminDashboard extends BaseDashboard {
             boolean enabled = ErpDAO.isMaintenanceMode();
             maintenanceCheckbox.setSelected(enabled);
         } catch (Exception ignored) {
+        }
+    }
+
+    private void setDropDeadline() {
+        String deadline = dropDeadlineField.getText().trim();
+        if (deadline.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Please enter a deadline date.", "Invalid input", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        var result = AdminService.setDropDeadline(deadline);
+        if (result.isSuccess()) {
+            JOptionPane.showMessageDialog(this, result.getMessage(), "Success", JOptionPane.INFORMATION_MESSAGE);
+            updateDropDeadlineField();
+        } else {
+            JOptionPane.showMessageDialog(this, result.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void updateDropDeadlineField() {
+        String deadline = AdminService.getDropDeadline();
+        if (deadline != null) {
+            dropDeadlineField.setText(deadline);
+        } else {
+            dropDeadlineField.setText("");
         }
     }
 

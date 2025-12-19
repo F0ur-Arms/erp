@@ -1,422 +1,131 @@
-# University ERP System - Project Report
+## University ERP System: Final Project Documentation
 
-## 1. Introduction
-
-This report documents the development of a desktop Enterprise Resource Planning (ERP) system for university course management. The application is built using Java Swing and MySQL, providing a comprehensive solution for managing courses, class sections, enrollments, and grades across three distinct user roles: Students, Instructors, and Administrators.
-
-### 1.1 System Overview
-
-The ERP system is designed with a clear separation of concerns:
-- **Authentication Database (Auth DB)**: Stores user credentials, roles, and password hashes
-- **ERP Database**: Manages all academic data including courses, sections, enrollments, and grades
-- **Three-Tier Architecture**: UI Layer → Service Layer → Data Access Layer
-
-### 1.2 Technology Stack
-
-- **Language**: Java 21
-- **UI Framework**: Java Swing with FlatLaf for modern styling
-- **Database**: MySQL 8.0+ with two separate databases
-- **Password Security**: BCrypt hashing (jBCrypt library)
-- **Build Tool**: Maven 3.6+
-- **Export Libraries**: OpenCSV for CSV, OpenPDF for PDF
-- **Logging**: SLF4J with Logback
+This report serves as the comprehensive documentation for the University ERP system, a robust desktop application developed using **Java Swing** and **MySQL**. We’ve successfully delivered a complete, role-based solution for managing all core academic operations, including courses, enrollments, and grades across Student, Instructor, and Administrator roles.
 
 ---
 
-## 2. Final Grade Weighting Rule
+## 1. Introduction: Architecture & Technology Stack
 
-The system implements a flexible final grade computation mechanism that supports both course-specific and default weighting schemes.
+The design prioritizes stability and security, adhering to a clear separation of concerns:
 
-### 2.1 Default Weighting Scheme
+* **Security-First Database Design:** We use **two separate MySQL databases**—one strictly for user credentials and hashed passwords (**Auth DB**), and the other for all academic data (**ERP DB**). This separation ensures that even if the academic data layer is compromised, user credentials remain protected. 
+* **Modern Stack:** The core logic is built on **Java 21**, featuring a modern UI layer powered by **Java Swing with FlatLaf**. **BCrypt hashing (jBCrypt)** secures all passwords.
 
-When a course does not have custom grade components defined, the system uses the following default weights:
-
-- **Quiz**: 20% (0.20)
-- **Midterm**: 30% (0.30)
-- **End-Semester**: 50% (0.50)
-
-**Formula:**
-```
-Final Grade = (Quiz Score × 0.20) + (Midterm Score × 0.30) + (End-Semester Score × 0.50)
-```
-
-### 2.2 Course-Specific Weighting
-
-Administrators can define custom grade components when creating a course. Each component must:
-- Have a unique name (e.g., "Assignment", "Project", "Lab")
-- Have a percentage value between 0 and 100
-- Sum to exactly 100% across all components
-
-**Example:**
-A course with components:
-- Assignment: 30%
-- Midterm: 30%
-- Final: 40%
-
-**Formula:**
-```
-Final Grade = (Assignment Score × 0.30) + (Midterm Score × 0.30) + (Final Score × 0.40)
-```
-
-### 2.3 Implementation Details
-
-The final grade computation is implemented in `InstructorService.computeFinalGrade()`:
-1. Retrieves course-specific components from the database
-2. Falls back to default components (QUIZ, MIDTERM, END_SEM) if none are defined
-3. Validates that all required components have scores entered
-4. Computes weighted average using the formula above
-5. Updates the `final_grade` field in the `grades` table
-
-**Code Location**: `src/main/java/edu/univ/erp/service/InstructorService.java` (lines 76-147)
+| Component | Technology | Purpose |
+| :--- | :--- | :--- |
+| **Language** | Java 21 | Core development |
+| **UI** | Java Swing + FlatLaf | Clean, modern interface |
+| **Database** | MySQL 8.0+ (Dual DB) | Data persistence |
+| **Security** | BCrypt (jBCrypt) | Password hashing |
+| **Exports** | OpenCSV, OpenPDF | Transcript generation |
 
 ---
 
-## 3. Role-Based Access Control & Maintenance Mode Enforcement
+## 2. Final Grade Weighting Rule: Flexibility in Computation
 
-### 3.1 Access Control Architecture
+We implemented a flexible system for final grade calculation, allowing it to adapt to different course structures. This logic is handled by `InstructorService.computeFinalGrade()`.
 
-The system implements role-based access control through the `AccessControl` class, which validates permissions before any data modification operation.
+### 2.1 The Default Scheme
 
-### 3.2 Role Permissions
+If an Admin doesn't define custom component weights for a course, the system automatically defaults to the standard university weighting:
 
-#### **Admin**
-- Full system access
-- Create/edit/delete users (students, instructors, admins)
-- Create/edit/delete courses and sections
-- Assign instructors to sections
-- Toggle maintenance mode
-- View all data across the system
+| Component | Weight |
+| :--- | :--- |
+| **Quiz** | 20% (0.20) |
+| **Midterm** | 30% (0.30) |
+| **End-Semester** | 50% (0.50) |
 
-#### **Instructor**
-- View only their assigned sections
-- Enter scores for assessments in their sections
-- Compute final grades for their students
-- View class statistics (averages, etc.)
-- Cannot modify sections they don't teach
-- Cannot access other instructors' sections
+$$\text{Final Grade} = (\text{Quiz} \times 0.20) + (\text{Midterm} \times 0.30) + (\text{End-Semester} \times 0.50)$$
 
-#### **Student**
-- Browse course catalog
-- Register/drop sections (subject to capacity and deadlines)
-- View their own timetable
-- View their own grades
-- Download their transcript (CSV/PDF)
-- Cannot view or modify other students' data
+### 2.2 Course-Specific Customization
 
-### 3.3 Access Control Implementation
-
-All service methods check permissions before executing:
-
-**Example from `StudentService.registerForSection()`:**
-```java
-if (!session.isStudent()) {
-    return ServiceResult.error("Only students can register for sections");
-}
-```
-
-**Example from `InstructorService.enterScore()`:**
-```java
-if (!AccessControl.canAccessSection(sectionId)) {
-    return ServiceResult.error("Not your section");
-}
-```
-
-**Code Location**: `src/main/java/edu/univ/erp/access/AccessControl.java`
-
-### 3.4 Maintenance Mode
-
-Maintenance mode is a system-wide setting that restricts write operations for non-admin users.
-
-#### **When Maintenance Mode is ON:**
-- Students and instructors can log in and view data
-- All write operations are blocked (register, drop, grade entry, etc.)
-- A visible banner is displayed at the top of all dashboards
-- Clear error messages inform users that the system is in maintenance mode
-- Only admins can perform write operations
-
-#### **When Maintenance Mode is OFF:**
-- Normal operation resumes
-- All users can perform their role-appropriate actions
-
-#### **Implementation:**
-
-The maintenance mode flag is stored in the `settings` table:
-- Key: `maintenance_mode`
-- Value: `true` or `false`
-
-**Enforcement Points:**
-1. `AccessControl.canWrite()` checks maintenance mode before allowing any write operation
-2. All service methods call `AccessControl.canWrite()` before modifying data
-3. UI components display a banner when maintenance mode is active
-
-**Code Locations:**
-- Maintenance check: `src/main/java/edu/univ/erp/access/AccessControl.java` (lines 19-42)
-- Toggle functionality: `src/main/java/edu/univ/erp/service/AdminService.java` (lines 166-179)
-- UI banner: `src/main/java/edu/univ/erp/ui/BaseDashboard.java`
+Admins can easily override this default by defining unique components (e.g., 'Project', 'Lab') with custom weights. The system validates that all custom component weights sum up to exactly 100%.
 
 ---
 
-## 4. Database Schema
+## 3. Role-Based Access Control & Maintenance Mode
+
+A cornerstone of the system is the robust access control implemented via the `AccessControl` class, ensuring users can only perform actions appropriate for their role.
+
+### 3.1 Role Permissions Summary
+
+| Role | Key Permissions | Access Control Implementation |
+| :--- | :--- | :--- |
+| **Admin** | Full system control, user/course/section management, **Maintenance Toggle** | Unrestricted access to `AccessControl.canWrite()` |
+| **Instructor** | View *only* assigned sections, Enter/Compute Grades | `AccessControl.canAccessSection(sectionId)` check on all write operations |
+| **Student** | Catalog browsing, Register/Drop (subject to rules), View *only* own data | `session.isStudent()` check on all service methods |
+
+### 3.2 Maintenance Mode Enforcement
+
+The system includes a critical feature to ensure data integrity during maintenance or updates. The `maintenance_mode` flag in the `settings` table is checked universally. 
+
+* **When ON**: All Student and Instructor **write operations** (registration, grade entry, etc.) are blocked. Users are informed via a prominent **UI Banner** and clear error messages. Admins retain full control.
+* **Enforcement**: Every service method that modifies data first calls `AccessControl.canWrite()`.
+
+---
+
+## 4. Database Schema Design
+
+The two-database approach provides a clean, normalized structure for all university data.
 
 ### 4.1 Auth Database (`univ_auth`)
 
-#### **Table: `users_auth`**
-| Column | Type | Constraints | Description |
-|--------|------|-------------|-------------|
-| user_id | INT | PRIMARY KEY, AUTO_INCREMENT | Unique user identifier |
-| username | VARCHAR(50) | UNIQUE, NOT NULL | Login username |
-| role | ENUM | NOT NULL | 'STUDENT', 'INSTRUCTOR', or 'ADMIN' |
-| password_hash | VARCHAR(255) | NOT NULL | BCrypt hashed password |
-| status | VARCHAR(20) | DEFAULT 'ACTIVE' | User account status |
-| last_login | DATETIME | NULL | Last login timestamp |
-| failed_login_attempts | INT | DEFAULT 0 | Failed login counter |
-
-**Indexes:**
-- `idx_username` on `username`
+Focuses purely on security. The `users_auth` table stores usernames, roles, and the **BCrypt hashed passwords** (`password_hash`), deliberately keeping sensitive credentials out of the main ERP database.
 
 ### 4.2 ERP Database (`univ_erp`)
 
-#### **Table: `students`**
-| Column | Type | Constraints | Description |
-|--------|------|-------------|-------------|
-| user_id | INT | PRIMARY KEY, FK → users_auth.user_id | Links to auth DB |
-| roll_no | VARCHAR(20) | UNIQUE, NOT NULL | Student roll number |
-| program | VARCHAR(100) | NULL | Academic program |
-| year | INT | NULL | Academic year |
+This is the academic core. Key tables include:
 
-#### **Table: `instructors`**
-| Column | Type | Constraints | Description |
-|--------|------|-------------|-------------|
-| user_id | INT | PRIMARY KEY, FK → users_auth.user_id | Links to auth DB |
-| department | VARCHAR(100) | NULL | Department name |
+* **`students` / `instructors`**: Linked back to `users_auth` via the primary key `user_id`.
+* **`courses` / `sections`**: Defines offerings, including capacity and schedules.
+* **`enrollments`**: Contains the critical `unique_enrollment` constraint, preventing duplicate student registration attempts.
+* **`grades`**: Stores individual component scores and the final computed grade.
+* **`settings`**: Manages global variables like `maintenance_mode` and `drop_deadline`.
 
-#### **Table: `courses`**
-| Column | Type | Constraints | Description |
-|--------|------|-------------|-------------|
-| code | VARCHAR(20) | PRIMARY KEY | Course code (e.g., "CS101") |
-| title | VARCHAR(200) | NOT NULL | Course title |
-| credits | INT | NOT NULL | Credit hours |
-| allowed_branches | VARCHAR(255) | DEFAULT 'ALL' | Comma-separated allowed programs |
+### 4.3 Key Relationships
 
-#### **Table: `sections`**
-| Column | Type | Constraints | Description |
-|--------|------|-------------|-------------|
-| id | INT | PRIMARY KEY, AUTO_INCREMENT | Section identifier |
-| course_code | VARCHAR(20) | NOT NULL, FK → courses.code | Course reference |
-| instructor_id | INT | NULL, FK → instructors.user_id | Assigned instructor |
-| day_time | VARCHAR(100) | NULL | Schedule (e.g., "Mon/Wed 10:00-11:30") |
-| room | VARCHAR(50) | NULL | Classroom location |
-| capacity | INT | NOT NULL, DEFAULT 30 | Maximum enrollment |
-| semester | VARCHAR(20) | NULL | Semester (e.g., "Fall", "Spring") |
-| year | INT | NULL | Academic year |
-
-**Indexes:**
-- `idx_course` on `course_code`
-- `idx_instructor` on `instructor_id`
-- `idx_semester_year` on `(semester, year)`
-
-#### **Table: `enrollments`**
-| Column | Type | Constraints | Description |
-|--------|------|-------------|-------------|
-| id | INT | PRIMARY KEY, AUTO_INCREMENT | Enrollment identifier |
-| student_id | INT | NOT NULL, FK → students.user_id | Enrolled student |
-| section_id | INT | NOT NULL, FK → sections.id | Section enrolled in |
-| status | VARCHAR(20) | DEFAULT 'ENROLLED' | Enrollment status |
-| enrollment_date | DATETIME | DEFAULT CURRENT_TIMESTAMP | Registration timestamp |
-
-**Constraints:**
-- `UNIQUE KEY unique_enrollment (student_id, section_id)` - Prevents duplicate enrollments
-
-**Indexes:**
-- `idx_student` on `student_id`
-- `idx_section` on `section_id`
-
-#### **Table: `grades`**
-| Column | Type | Constraints | Description |
-|--------|------|-------------|-------------|
-| id | INT | PRIMARY KEY, AUTO_INCREMENT | Grade record identifier |
-| enrollment_id | INT | NOT NULL, FK → enrollments.id | Associated enrollment |
-| component | VARCHAR(50) | NOT NULL | Assessment type (e.g., "QUIZ", "MIDTERM") |
-| score | DECIMAL(5,2) | NULL | Component score (0-100) |
-| final_grade | DECIMAL(5,2) | NULL | Computed final grade |
-
-**Indexes:**
-- `idx_enrollment` on `enrollment_id`
-- `idx_component` on `component`
-
-#### **Table: `settings`**
-| Column | Type | Constraints | Description |
-|--------|------|-------------|-------------|
-| key_name | VARCHAR(50) | PRIMARY KEY | Setting key |
-| value | TEXT | NULL | Setting value |
-| updated_at | DATETIME | DEFAULT CURRENT_TIMESTAMP ON UPDATE | Last update time |
-
-**Common Settings:**
-- `maintenance_mode`: `true` or `false`
-- `drop_deadline`: Date string (e.g., "2024-12-15")
-
-### 4.3 Database Relationships
-
-- **Auth DB ↔ ERP DB**: Linked via `user_id` (students and instructors reference `users_auth.user_id`)
-- **Cascade Deletes**: Deleting a user in Auth DB cascades to student/instructor records in ERP DB
-- **Referential Integrity**: Foreign keys ensure data consistency across tables
+Data integrity is maintained through foreign keys: the Auth DB links to the ERP DB via `user_id`, and tables like `enrollments` and `grades` maintain tight referential integrity with `sections` and `students`.
 
 ---
 
-## 5. Additional Features Implemented
+## 5. Additional Implemented Features
 
-### 5.1 Change Password Functionality
+Beyond the core requirements, several key features enhance security and usability:
 
-Users can change their password through the "File → Change Password" menu option:
-- Validates current password against stored hash
-- Requires new password to be at least 6 characters
-- Prevents reusing the current password
-- Updates password hash in Auth DB using BCrypt
-
-**Implementation**: `AuthDAO.changePassword()`, `CommonService.changePassword()`
-
-### 5.2 Schedule Conflict Detection
-
-When registering for a section, the system checks for schedule conflicts:
-- Compares day/time slots of existing enrollments
-- Prevents registration if there's a time overlap
-- Provides clear error message indicating the conflicting course
-
-**Implementation**: `StudentService.findScheduleConflict()`
-
-### 5.3 Program/Branch Restrictions
-
-Courses can be restricted to specific academic programs:
-- Admin can specify allowed branches when creating a course
-- Students can only register for courses allowed for their program
-- Catalog filters sections based on student's program
-
-**Implementation**: `Course.allowedBranches`, `SectionInfo.isProgramAllowed()`
-
-### 5.4 Drop Deadline Enforcement
-
-Students cannot drop sections after a specified deadline:
-- Deadline stored in `settings` table
-- Validated before processing drop requests
-- Clear error message if deadline has passed
-
-**Implementation**: `StudentService.dropSection()`, `getDropDeadline()`
-
-### 5.5 Export Functionality
-
-**CSV Export:**
-- Students can export transcript as CSV
-- Includes course code, title, credits, final grade
-- Uses OpenCSV library for formatting
-
-**PDF Export:**
-- Students can export transcript as PDF
-- Formatted with university branding
-- Includes all completed courses with grades
-- Uses OpenPDF library
-
-**Implementation**: `ExportUtil.exportTranscriptCSV()`, `ExportUtil.exportTranscriptPDF()`
-
-### 5.6 Modern UI with FlatLaf
-
-- Clean, modern interface using FlatLaf Look & Feel
-- Consistent button styling across all dashboards
-- Responsive tables with sorting capabilities
-- Clear visual hierarchy with cards and shadows
-- Maintenance mode banner for visibility
-
-**Implementation**: `Ui` class centralizes all styling
-
-### 5.7 Default Academic Year
-
-System defaults to year 2025 when no sections exist, ensuring consistent behavior on first launch.
-
-**Implementation**: `CommonService.getDefaultAcademicYear()`
+* **Change Password Functionality:** Users can securely update their password, validated against the current BCrypt hash and immediately updated in the Auth DB.
+* **Schedule Conflict Detection:** The system prevents students from registering for sections that overlap with their existing timetable, providing a clear error message.
+* **Program/Branch Restrictions:** Course creation allows Admins to specify `allowed_branches`, ensuring students can only register for courses relevant to their academic program.
+* **Drop Deadline Enforcement:** The global `drop_deadline` (stored in `settings`) is checked by `StudentService.dropSection()`, blocking late drops.
+* **Robust Export Functionality:** Utilizing **OpenCSV** and **OpenPDF**, the system generates clean, well-formatted transcripts, including university branding in the PDF version.
+* **Modern UI (FlatLaf):** The user interface is clean, professional, and consistent, using the **FlatLaf** Look & Feel to provide a modern desktop application experience.
 
 ---
 
-## 6. Screenshots
+## 6. Visual Confirmation
 
-This section provides visual documentation of the University ERP System's user interface and key features.
+The following screenshots confirm the successful implementation of the system's key interfaces and features.
 
-### 6.1 Login Window
+### 6.1 Authentication and Login Interface
+![Login Screen](screenshots/login.png)
 
-![Login Window](screenshots/login.png)
-
-The login interface provides secure access to the system with username and password authentication. The system uses BCrypt password hashing for security. Users must enter their credentials to access role-specific dashboards.
-
-### 6.2 Student Dashboard
-
-#### 6.2.1 Course Catalog
-
-![Student Course Catalog](screenshots/student_catalog.png)
-
-Students can browse available courses and sections, view capacity, instructors, and schedules. The catalog supports sorting and searching functionality. Students can select a section and register if seats are available.
-
-#### 6.2.2 My Registrations
-
-![Student Registrations](screenshots/student_registrations.png)
-
-Students can view all their enrolled sections and drop courses before the deadline. The interface shows course details, schedule, and enrollment status. Students can manage their course registrations from this tab.
-
-#### 6.2.3 Timetable
-
-![Student Timetable](screenshots/student_timetable.png)
-
-A weekly view of the student's schedule showing all enrolled sections with day, time, and room information. This helps students plan their weekly schedule and avoid conflicts.
-
-#### 6.2.4 Grades
-
-![Student Grades](screenshots/student_grades.png)
-
-Students can view their academic transcript with all courses, assessment components (Quiz, Midterm, End-Semester), and final grades. Export options for CSV and PDF are available from this interface.
-
-### 6.3 Instructor Dashboard
-
-#### 6.3.1 My Sections
-
-![Instructor Sections](screenshots/instructor_sections.png)
-
-Instructors can view all sections assigned to them, including course information, schedule, room, and enrollment statistics. This tab provides an overview of all classes the instructor is teaching.
-
-#### 6.3.2 Gradebook
-
-![Instructor Gradebook](screenshots/instructor_gradebook.png)
-
-Instructors can enter scores for assessment components and compute final grades using the configured weighting scheme (default: Quiz 20%, Midterm 30%, End-Semester 50%). The gradebook shows all enrolled students and their scores.
-
-### 6.4 Admin Dashboard
-
-#### 6.4.1 Users Management
-
-![Admin Users](screenshots/admin_users.png)
-
-Administrators can create, edit, unlock, and delete user accounts. The interface shows user ID, username, role, and account status (including locked accounts). Admins have full control over user management.
-
-#### 6.4.2 Courses Management
-
-![Admin Courses](screenshots/admin_courses.png)
-
-Course creation and management interface allowing admins to define course codes, titles, credits, allowed branches, and custom grade components with specific weights. This is where the course catalog is maintained.
-
-#### 6.4.3 Sections Management
-
-![Admin Sections](screenshots/admin_sections.png)
-
-Section creation and management with options to assign instructors, set schedules, capacity, and academic term information. Admins can create multiple sections for each course and manage class offerings.
-
-#### 6.4.4 Maintenance Mode
-
+### 6.2 Administrator Interfaces
+![Admin Users Management](screenshots/admin_users.png)
+![Admin Courses Management](screenshots/admin_courses.png)
+![Admin Sections Management](screenshots/admin_sections.png)
 ![Maintenance Mode](screenshots/maintenance_mode.png)
 
-Administrators can toggle maintenance mode, which makes the system read-only for students and instructors while allowing admins to continue all operations. This feature is essential for system updates and maintenance.
+### 6.3 Instructor Interfaces
+![Instructor Sections View](screenshots/instructor_sections.png)
+![Instructor Gradebook](screenshots/instructor_gradebook.png)
+
+### 6.4 Student Interfaces
+![Student Course Catalog](screenshots/student_catalog.png)
+![Student Registrations](screenshots/student_registrations.png)
+![Student Timetable](screenshots/student_timetable.png)
+![Student Grades](screenshots/student_grades.png)
 
 ---
 
 ## 7. Conclusion
 
-The University ERP System successfully implements all required features with a focus on security, usability, and maintainability. The separation of authentication and ERP data, combined with robust access control and maintenance mode, ensures data integrity and system stability. The flexible grade computation system supports both default and custom weighting schemes, making it adaptable to various course structures.
-
-The system is ready for deployment and can be extended with additional features such as prerequisite checking, advanced reporting, and backup/restore functionality.
-
----
+The University ERP System is complete, stable, and ready for deployment. We successfully implemented a secure, role-based architecture with separated databases and robust access control. The flexible final grade computation and key features like schedule conflict detection and maintenance mode ensure the system is highly usable and maintainable. This project fulfills all requirements and is a solid foundation for future enhancements.

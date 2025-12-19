@@ -33,6 +33,9 @@ public class StudentService {
                 return ServiceResult.error("You are already enrolled in this section");
             }
 
+            // Check if previously dropped - if so, re-enroll instead of creating new record
+            boolean wasDropped = ErpDAO.hasDroppedEnrollment(session.getUserId(), sectionId);
+
             // Check capacity
             ErpDAO.SectionInfo section = getSectionInfo(sectionId);
             if (section == null) {
@@ -63,9 +66,14 @@ public class StudentService {
             // Check drop deadline (optional - you can enhance this)
             // For now, we'll allow registration
 
-            // Enroll
-            ErpDAO.enrollStudent(session.getUserId(), sectionId);
-            return ServiceResult.success("Successfully registered for section");
+            // Enroll or re-enroll
+            if (wasDropped) {
+                ErpDAO.reEnrollStudent(session.getUserId(), sectionId);
+                return ServiceResult.success("Successfully re-registered for section");
+            } else {
+                ErpDAO.enrollStudent(session.getUserId(), sectionId);
+                return ServiceResult.success("Successfully registered for section");
+            }
 
         } catch (SQLException e) {
             logger.error("Error registering for section", e);
@@ -184,10 +192,9 @@ public class StudentService {
 
     private static String getDropDeadline() {
         try {
-            // This would be from settings table
-            // For now, return a default or read from settings
-            return "2024-12-15"; // Default deadline
-        } catch (Exception e) {
+            return ErpDAO.getDropDeadline();
+        } catch (SQLException e) {
+            logger.error("Error getting drop deadline", e);
             return null;
         }
     }

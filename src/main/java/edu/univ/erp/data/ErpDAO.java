@@ -405,7 +405,7 @@ public class ErpDAO {
     }
 
     public static boolean isEnrolled(int studentId, int sectionId) throws SQLException {
-        String sql = "SELECT id FROM enrollments WHERE student_id = ? AND section_id = ?";
+        String sql = "SELECT id FROM enrollments WHERE student_id = ? AND section_id = ? AND status = 'ENROLLED'";
         try (Connection conn = DatabaseConfig.getErpConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, studentId);
@@ -432,6 +432,27 @@ public class ErpDAO {
 
     public static void dropEnrollment(int studentId, int sectionId) throws SQLException {
         String sql = "UPDATE enrollments SET status = 'DROPPED' WHERE student_id = ? AND section_id = ?";
+        try (Connection conn = DatabaseConfig.getErpConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, studentId);
+            stmt.setInt(2, sectionId);
+            stmt.executeUpdate();
+        }
+    }
+
+    public static boolean hasDroppedEnrollment(int studentId, int sectionId) throws SQLException {
+        String sql = "SELECT id FROM enrollments WHERE student_id = ? AND section_id = ? AND status = 'DROPPED'";
+        try (Connection conn = DatabaseConfig.getErpConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, studentId);
+            stmt.setInt(2, sectionId);
+            ResultSet rs = stmt.executeQuery();
+            return rs.next();
+        }
+    }
+
+    public static void reEnrollStudent(int studentId, int sectionId) throws SQLException {
+        String sql = "UPDATE enrollments SET status = 'ENROLLED' WHERE student_id = ? AND section_id = ?";
         try (Connection conn = DatabaseConfig.getErpConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, studentId);
@@ -649,6 +670,29 @@ public class ErpDAO {
             String value = enabled ? "true" : "false";
             stmt.setString(1, value);
             stmt.setString(2, value);
+            stmt.executeUpdate();
+        }
+    }
+
+    public static String getDropDeadline() throws SQLException {
+        String sql = "SELECT value FROM settings WHERE key_name = 'drop_deadline'";
+        try (Connection conn = DatabaseConfig.getErpConnection();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(sql)) {
+            if (rs.next()) {
+                return rs.getString("value");
+            }
+            return null;
+        }
+    }
+
+    public static void setDropDeadline(String deadline) throws SQLException {
+        String sql = "INSERT INTO settings (key_name, value) VALUES ('drop_deadline', ?) " +
+                     "ON DUPLICATE KEY UPDATE value = ?";
+        try (Connection conn = DatabaseConfig.getErpConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, deadline);
+            stmt.setString(2, deadline);
             stmt.executeUpdate();
         }
     }

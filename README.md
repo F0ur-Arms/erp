@@ -1,91 +1,108 @@
-# University ERP System
+## University ERP System: The Desktop Academic Manager
 
-This is a desktop application for managing university courses, enrollments, and grades. It's built using Java Swing and MySQL. The system supports three types of users: students, instructors, and administrators.
+Hey there\! Welcome to the repository for the University ERP System. This project is a robust **desktop application** designed to handle all core university course management tasks—from student enrollment to final grade computation. It's built on a solid **Java Swing** foundation with a secure **MySQL** backend.
 
-## Features
+-----
 
-The system has three user roles:
+##  What It Does
 
-- Students can browse the course catalog, register or drop sections, view their timetable and grades, and download their transcript
-- Instructors can manage their assigned sections, enter scores, compute final grades, and view class statistics
-- Administrators can manage users, courses, and sections, assign instructors, and toggle maintenance mode
+The system is built around three distinct user roles, each with specialized access (Role-Based Access Control, or **RBAC**).
 
-Security features include separate authentication database with BCrypt password hashing, role-based access control, and a maintenance mode that makes the system view-only for students and instructors.
+### Key Features by Role:
 
-The system also handles duplicate enrollment prevention, capacity validation, drop deadline enforcement, and final grade computation with customizable weights.
+  * **Students :**
+      * Browse the **Course Catalog** and manage enrollments (register/drop sections).
+      * View their personal **Timetable** and **Grades**.
+      * Download their official **Transcript** (CSV or PDF).
+  * **Instructors :**
+      * Manage **assigned sections** only.
+      * **Enter scores** and **compute final grades** using customizable weights.
+      * View class **statistics** (averages, etc.).
+  * **Administrators :**
+      * Full control: Manage **users, courses, and sections**.
+      * Assign instructors to sections.
+      * Toggle **Maintenance Mode** (a critical security feature that makes the system view-only for everyone else).
 
-## Prerequisites
+### Under the Hood (Security & Integrity)
 
-- Java 21 or higher
-- Maven 3.6+
-- MySQL 8.0+ or MariaDB 10.3+
+  * **Security:** We use a **separate Auth Database** and **BCrypt password hashing** for robust security.
+  * **Data Integrity:** The system automatically handles **duplicate enrollment prevention**, capacity validation, and strict **drop deadline enforcement**.
 
-## Quick Start
+-----
 
-First, set up the databases by running these commands:
+## 🛠️ Requirements & Quick Setup
 
-```bash
-mysql -u root -p < database/create_auth_db.sql
-mysql -u root -p < database/create_erp_db.sql
-mysql -u root -p < database/seed_with_passwords.sql
-```
+You'll need a few things to get started:
 
-Next, edit the file `src/main/resources/db.properties` and add your MySQL username and password.
+### Prerequisites
 
-Then build and run the application:
+  * **Java 21** or newer (Essential for modern features).
+  * **Maven 3.6+** (To build the project).
+  * **MySQL 8.0+** (Our database backbone).
 
-```bash
-mvn clean compile
-mvn exec:java -Dexec.mainClass="edu.univ.erp.Main"
-```
+### Get It Running\! 
 
-## Default Login Credentials
+1.  **Set Up the Databases:** Run these scripts to create our separate Auth and ERP databases and seed them with initial data:
 
-| Username | Role | Password |
-|----------|------|----------|
-| admin1 | Admin | password |
-| inst1 | Instructor | password |
-| stu1 | Student | password |
-| stu2 | Student | password |
+    ```bash
+    mysql -u root -p < database/create_auth_db.sql
+    mysql -u root -p < database/create_erp_db.sql
+    mysql -u root -p < database/seed_with_passwords.sql
+    ```
 
-## Detailed Setup Instructions
+2.  **Configure Credentials:** Open `src/main/resources/db.properties` and add your MySQL username and password so the app can connect.
 
-For comprehensive setup instructions, troubleshooting, and additional information, see [HOW_TO_RUN.md](HOW_TO_RUN.md).
+3.  **Build & Launch:**
 
-## Project Structure
+    ```bash
+    mvn clean compile
+    mvn exec:java -Dexec.mainClass="edu.univ.erp.Main"
+    ```
+
+### Ready-to-Go Login Accounts
+
+You can dive right in using these default credentials (all passwords are 'password'):
+
+| Username | Role |
+| :--- | :--- |
+| **admin1** | Admin |
+| **inst1** | Instructor |
+| **stu1** | Student |
+| **stu2** | Student |
+
+> **Need more detail?** Check out the full, step-by-step guide in [HOW\_TO\_RUN.md](https://www.google.com/search?q=HOW_TO_RUN.md).
+
+-----
+
+## Project Structure Overview
+
+The code follows a clean, layered architecture:
 
 ```
 src/main/java/edu/univ/erp/
-├── Main.java                    # Application entry point
-├── config/                      # Database configuration
-├── domain/                      # Domain models (Student, Course, etc.)
-├── auth/                        # Authentication & session management
-├── data/                        # Database access layer (DAO)
-├── access/                      # Access control utilities
-├── service/                     # Business logic layer
-├── util/                        # Utilities (CSV/PDF export)
-└── ui/                          # User interface
-    ├── LoginWindow.java
-    ├── BaseDashboard.java
-    ├── student/                 # Student dashboard
-    ├── instructor/              # Instructor dashboard
-    └── admin/                   # Admin dashboard
+├── Main.java                    # App entry point
+├── config/                      # Database connection settings
+├── domain/                      # Data models (Course, Student, etc.)
+├── data/                        # Data Access Layer (DAO)
+├── service/                     # **Business Logic Layer**
+└── ui/                          # User Interface (Swing/FlatLaf)
+    ├── student/
+    ├── instructor/
+    └── admin/
 ```
 
-## Documentation
+### Technology Snapshot
 
-The project includes several documentation files:
+We've used a modern, stable stack: **Java 21**, **Java Swing** with the sleek **FlatLaf** theme, **MySQL 8.0+**, **BCrypt**, and **Maven**. Exports rely on **OpenCSV** and **OpenPDF**.
 
-- PROJECT_REPORT.md contains the full project documentation with screenshots
-- TEST_PLAN.md lists all the test cases
-- TEST_SUMMARY.md shows the test execution results
-- HOW_TO_RUN.md has detailed setup instructions
+-----
 
-## Technology Stack
+## Find Out More
 
-The application uses Java 21 with Java Swing and FlatLaf for the user interface. It connects to MySQL 8.0 or higher, using two separate databases. Passwords are secured using BCrypt hashing through the jBCrypt library. The project is built with Maven 3.6 or higher, and uses OpenCSV and OpenPDF libraries for export functionality.
+We've documented everything thoroughly:
 
-## License
+  * **PROJECT\_REPORT.md:** The **full documentation** package with architectural deep-dives and screenshots.
+  * **TEST\_PLAN.md:** The complete list of test cases executed.
+  * **TEST\_SUMMARY.md:** The final results (hint: 100% pass rate\!).
 
-This project is for educational purposes.
-
+This project is intended for educational use. Feel free to explore and build upon it\!
