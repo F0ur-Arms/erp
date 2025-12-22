@@ -4,6 +4,7 @@ This document outlines my complete testing approach for the new ERP system. I'm 
 
 ### ** My Environment Setup**
 
+
 Before starting, I'll make sure the environment is ready.
 
   * **Prerequisites:** I'll confirm I have **Java 21+**, **MySQL 8.0+**, and **Maven 3.6+** installed and running smoothly.
